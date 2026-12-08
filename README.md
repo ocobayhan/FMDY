@@ -7,7 +7,7 @@ A mod for Football Manager 27 that turns great seasons into real progress and po
 without breaking the balance of your save.</p>
 
 <p align="center">
-<a href="../../releases/latest"><b>⬇ Download the latest release</b></a> ·
+<a href="../../releases"><b>⬇ Download the latest release</b></a> ·
 <a href="#install-drag-and-drop">Install</a> ·
 <a href="#how-it-works">How it works</a> ·
 <a href="#troubleshooting">Troubleshooting</a> ·
@@ -60,7 +60,7 @@ On any other FM version FMDY pauses itself and changes nothing until a compatibl
 
 ## Install (drag and drop)
 
-1. **Download** `FMDY-<version>.zip` from the [latest release](../../releases/latest) and unzip it.
+1. **Download** `FMDY-<version>.zip` from the [latest release](../../releases) and unzip it.
 2. **Close** Football Manager 27.
 3. In Steam: right-click **Football Manager 27 › Manage › Browse local files**. A folder opens that contains `fm.exe`.
 4. **Drag everything** from the zip into that folder, next to `fm.exe`. If Windows asks to replace files, choose *Replace*.
