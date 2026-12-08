@@ -33,6 +33,12 @@ The game's own development, training and ageing carry on exactly as before; FMDY
 **Still balanced.** Rises and declines are kept roughly equal. In a four-season test across 14 leagues, league averages,
 age-group averages and the number of top players stayed where the game itself put them.
 
+<p align="center"><img src="docs/images/hero-season.png" alt="One season of a fictional winger: his recent form runs above the expected line, and FMDY's growth line steps up at each update" width="900"></p>
+
+### What it looks like in a save
+
+<p align="center"><img src="docs/images/stories.png" alt="Six example stories: the late bloomer, the fading star, the wonderkid at his limit, the bad month, the squad player and the captain who carried them, each with its update signs" width="900"></p>
+
 ## Features
 
 - Works in the **leagues you choose** (up to 15), so rivals rise and fall too, not just your squad.
@@ -85,6 +91,8 @@ That's it. You never have to open anything outside the game.
 
 ## In the game
 
+<p align="center"><img src="docs/images/in-game-and-app.png" alt="Where to follow FMDY: Portal FMDY tab, player profile, Ctrl+F9 panel, notifications and the FMDY app overview with form, rating and expected rating" width="900"></p>
+
 | Where | What |
 |---|---|
 | **Ctrl+F9** | FMDY panel: on/off, start in this career, leagues, update now, open the app |
@@ -95,7 +103,9 @@ That's it. You never have to open anything outside the game.
 
 ## How it works
 
-Every second month FMDY repeats five steps:
+<p align="center"><img src="docs/images/how-it-works.png" alt="Five steps every second month: read, compare, build up, change, close the season" width="900"></p>
+
+<details><summary>The five steps as text</summary>
 
 1. **Read**: the players of the leagues you follow (matches, minutes, ratings, injuries).
 2. **Compare**: recent form (about the last 10 matches, newer ones weigh more) against what's expected for the player's
@@ -105,7 +115,13 @@ Every second month FMDY repeats five steps:
 4. **Change**: a full bar becomes a real step up or down, spread over the attributes that fit his role.
 5. **Close the season**: in June the whole season is judged once more and small corrections make the season total match the season played.
 
+</details>
+
 ### The rules
+
+<p align="center"><img src="docs/images/rules.png" alt="The twelve rules FMDY follows" width="900"></p>
+
+<details><summary>The rules as text</summary>
 
 | Rule | In plain words |
 |---|---|
@@ -122,28 +138,19 @@ Every second month FMDY repeats five steps:
 | Holidays are caught up | Missed updates are applied when you're back, weighted by matches played. |
 | Big tournaments count | Standing out at a World Cup or EURO earns a small extra reward. |
 
+</details>
+
 ### Standard or Stronger
 
-*Settings › Form impact* in the app. Both keep the leagues balanced; they differ in how big a mark a season leaves.
-Players with a big total change over three seasons in a 14-league test:
+<p align="center"><img src="docs/images/standard-vs-stronger.png" alt="Players with a big total change over three seasons. Standard: 88 at +10 or more, 340 at +6 to +9, 251 at -6 to -9, 37 at -10 or less. Stronger: 133, 407, 320 and 67" width="900"></p>
 
-| Total change | Standard | Stronger |
-|---|---:|---:|
-| +10 or more | 88 | 133 |
-| +6 to +9 | 340 | 407 |
-| −6 to −9 | 251 | 320 |
-| −10 or less | 37 | 67 |
-
-The change applies from the next update.
+The setting is in the app under *Settings › Form impact* and applies from the next update.
 
 ## Safe by design
 
-- **Only where you start it.** FMDY does nothing in a career until you press *Start in this career*.
-- **Backup first.** Your save is backed up before the first change (`BepInEx\DynamicAbility\kayit-yedekleri\`).
-- **Every change checked.** FMDY verifies the player before writing, reads the value back and undoes anything that didn't stick.
-- **Safe after FM updates.** On an unknown FM version FMDY pauses itself.
-- **Going back in time.** Load an older save and FMDY rolls its own records back to that date.
-- **Saves stay normal.** Only normal player values are written, so a save opens fine without the mod.
+<p align="center"><img src="docs/images/safe-by-design.png" alt="Safe by design: only where you start it, backup first, every change checked, safe after updates, going back in time, separate careers, saves stay normal, no spoilers" width="900"></p>
+
+Save backups are kept in `BepInEx\DynamicAbility\kayit-yedekleri\` and listed in the app under *Settings › Save backups*.
 
 ## Troubleshooting
 
