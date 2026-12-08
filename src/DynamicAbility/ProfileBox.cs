@@ -106,7 +106,7 @@ namespace DynamicAbility
             _profileFilesAt = now;
             string folder = Plugin.OutputFolder();
             if (!Directory.Exists(folder)) return;
-            var files = OwnFiles(folder, "durum", career);
+            var files = OwnFiles(folder, DataNames.State, career);
             DateTime stamp = files.Length == 0 ? DateTime.MinValue : files.Max(f => File.GetLastWriteTimeUtc(f));
             if (career == _profileIndexCareer && stamp <= _profileIndexStamp) return;
             _profileLoad = Task.Run(() => BuildProfileIndex(files, career, stamp));

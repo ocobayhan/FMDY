@@ -59,7 +59,7 @@ namespace DynamicAbility
                 {
                     // Güncelleme döngüsüyle aynı ligler: ayrıntılı oynatılmadığı görülmüş lig (bu ya da önceki sezon) listede yer tutmaz.
                     string hFolder = Plugin.OutputFolder(), hSave = _holidaySave;
-                    _holidayLeagues = Choose(r, CurrentCareer ?? hSave, l => (Output.LoadState(System.IO.Path.Combine(hFolder, $"durum-{hSave}-{l.Slug}.json"))?.NotDetailedYear ?? 0) > 0);
+                    _holidayLeagues = Choose(r, CurrentCareer ?? hSave, l => (Output.LoadState(System.IO.Path.Combine(hFolder, $"{DataNames.State}-{hSave}-{l.Slug}.json"))?.NotDetailedYear ?? 0) > 0);
                     Plugin.L.LogInfo($"Tatil fotoğrafları: {_holidayLeagues.Count} lig izlenecek.");
                 }));
                 return;
@@ -83,7 +83,7 @@ namespace DynamicAbility
         private static DateTime? LastSeen(LeagueInfo info, string save)
         {
             DateTime? last = null;
-            var known = Output.LoadState(Path.Combine(Plugin.OutputFolder(), $"durum-{save}-{info.Slug}.json"));
+            var known = Output.LoadState(Path.Combine(Plugin.OutputFolder(), $"{DataNames.State}-{save}-{info.Slug}.json"));
             if (known?.LastUpdate != null && ParseDay(known.LastUpdate, out var u)) last = u;
             foreach (var f in HolidayFiles(save, info.Slug))
                 if (ParseDay(SnapshotDay(f), out var d) && (last == null || d > last)) last = d;
@@ -102,7 +102,7 @@ namespace DynamicAbility
         private static string[] HolidayFiles(string save, string slug)
         {
             var folder = Plugin.OutputFolder();
-            return Directory.Exists(folder) ? Directory.GetFiles(folder, $"tatil-{save}-{slug}-*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray() : new string[0];
+            return Directory.Exists(folder) ? Directory.GetFiles(folder, $"{DataNames.Holiday}-{save}-{slug}-*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray() : new string[0];
         }
 
         private void OnHolidayLeague(GameRecord raw, LeagueInfo info)
@@ -114,7 +114,7 @@ namespace DynamicAbility
             if (players.Count == 0) return;
             bool inSeason = Snapshots.InSeason(league, out var why);
             var snap = new HolidaySnapshot { Date = date.ToString("yyyy-MM-dd"), Season = Snapshots.Text(league.Get("SeasonName")), InSeason = inSeason, Why = why, Players = players };
-            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"tatil-{_holidaySave}-{info.Slug}-{date:yyyy-MM-dd}.json"), snap.ToJson(), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Holiday}-{_holidaySave}-{info.Slug}-{date:yyyy-MM-dd}.json"), snap.ToJson(), new UTF8Encoding(false));
             Plugin.L.LogInfo($"Tatil fotoğrafı: {info.Key} {date:dd.MM.yyyy} — {players.Count} oyuncu, {(inSeason ? "sezonda" : why)}.");
         }
 

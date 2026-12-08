@@ -1,4 +1,4 @@
-# Sürükle-bırak yayın paketi (08.12.2026; kullanıcı: "sürükle bırak yapalım, exe'yi açmak zorunda olmasın").
+﻿# Sürükle-bırak yayın paketi (08.12.2026; kullanıcı: "sürükle bırak yapalım, exe'yi açmak zorunda olmasın").
 # Çıktı: dist\FMDY-<sürüm>.zip; içi FM klasörüne (fm.exe'nin yanına) olduğu gibi bırakılır:
 #   winhttp.dll, doorstop_config.ini, .doorstop_version, dotnet\, BepInEx\core\, BepInEx\config\BepInEx.cfg,
 #   BepInEx\plugins\DynamicAbility\ (yükleyici, asıl kod, FMDY.exe .NET'i içinde) + INSTALL.txt ve lisanslar.
@@ -45,7 +45,7 @@ Copy-Item (Join-Path $root "THIRD-PARTY-SeasonReview-LICENSE.txt") (Join-Path $s
 Copy-Item (Join-Path $root "packaging\LICENSE-BepInEx-LGPL-2.1.txt") (Join-Path $stage "FMDY-LICENSE-BepInEx-LGPL-2.1.txt")
 
 # Paket asla kişisel ayar/veri içermesin
-$bad = Get-ChildItem $stage -Recurse -File | ? { $_.Name -match 'local\.dynamicability|\.log$|kariyerler|durum-|oneriler-' }
+$bad = Get-ChildItem $stage -Recurse -File | ? { $_.Name -match 'local\.dynamicability|\.log$|kariyerler|careers\.txt|durum-|state-|oneriler-|decisions-|live-status' }
 if ($bad) { throw "Pakette olmaması gereken dosya: $($bad.FullName -join ', ')" }
 
 # ZipFile (Compress-Archive değil): gizli/nokta ile başlayan dosyaları da alır, yollar '/' ile yazılır.

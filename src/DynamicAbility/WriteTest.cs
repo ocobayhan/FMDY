@@ -65,7 +65,7 @@ namespace DynamicAbility
 
             string folder = Plugin.OutputFolder();
             Directory.CreateDirectory(folder);
-            string statePath = Path.Combine(folder, $"yazma-testi-{Output.SafeName(save)}.txt");
+            string statePath = Path.Combine(folder, $"{DataNames.WriteTest}-{Output.SafeName(save)}.txt");
 
             if (File.Exists(statePath))
             {
@@ -105,7 +105,7 @@ namespace DynamicAbility
                 var controlSet = new HashSet<uint>();
                 foreach (var part in kv["kontrol"].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                     controlSet.Add(uint.Parse(part, CultureInfo.InvariantCulture));
-                string teamPath = Path.Combine(folder, $"takim-testi-{Output.SafeName(save)}.txt");
+                string teamPath = Path.Combine(folder, $"{DataNames.TeamTest}-{Output.SafeName(save)}.txt");
                 var teamRoles = new Dictionary<uint, string>();
                 if (!File.Exists(teamPath))
                 {
@@ -211,7 +211,7 @@ namespace DynamicAbility
                 TrackAttributes(folder, save, raw.Get("CurrentGameDate"), tracked, teamRoles, players, found, Say);
 
                 Say("Yeni bir yazma denemesi için bu dosyayı sil: " + statePath);
-                File.AppendAllText(Path.Combine(folder, "yazma-testi-rapor.txt"), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
                 return;
             }
 
@@ -232,11 +232,11 @@ namespace DynamicAbility
                     + $"pa_bellek={memPa}{Environment.NewLine}tarih={DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}", new UTF8Encoding(true));
                 Say($"YAZILDI: {p.name} (UID {p.uid}) CA {p.ca} -> {p.ca + 1} (bellekte geri okundu). PA {p.pa} değişmedi.");
                 Say("Şimdi oyunda bu oyuncunun profilini aç ve CA/yıldızlarına bak; sonra kaydet, kariyeri yeniden yükle ve tekrar Ctrl+F7'ye bas.");
-                File.AppendAllText(Path.Combine(folder, "yazma-testi-rapor.txt"), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
                 return;
             }
             Say("Uygun oyuncu bulunamadı (bellek ile ekran CA'sı eşleşen ve PA'sının altında olan yok); hiçbir şey yazılmadı.", true);
-            File.AppendAllText(Path.Combine(folder, "yazma-testi-rapor.txt"), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+            File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
         }
 
         /// <summary>
@@ -246,7 +246,7 @@ namespace DynamicAbility
         private static void TrackAttributes(string folder, string save, string gameDate, List<uint> tracked, Dictionary<uint, string> roles,
             List<(string name, uint uid, int ca, int pa)> players, Dictionary<uint, long> found, Action<string, bool> say)
         {
-            string path = Path.Combine(folder, $"nitelikler-{Output.SafeName(save)}.csv");
+            string path = Path.Combine(folder, $"{DataNames.Attributes}-{Output.SafeName(save)}.csv");
             var names = AttributeShift.Names;
             var previous = new Dictionary<uint, string[]>();
             if (File.Exists(path))

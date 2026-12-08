@@ -60,7 +60,7 @@ namespace DynamicAbility.App
                     Display = m.Success ? $"{m.Groups[1].Value}/{m.Groups[2].Value} (this season)" : "This season",
                 });
             }
-            string hist = Path.Combine(GameFolder.DataFolder, "gecmis", career);
+            string hist = Path.Combine(GameFolder.DataFolder, DataNames.History, career);
             if (!Directory.Exists(hist)) return list;
             var bySeason = new SortedDictionary<int, (DateTime date, string dir)>();
             foreach (var dir in Directory.GetDirectories(hist))
@@ -114,7 +114,7 @@ namespace DynamicAbility.App
             {
                 // Geçmiş sezon: kısa ad (ülke, ikinci lig "Ülke 2"); sıra o sezonun lig anahtarlarından.
                 var past = new List<(string path, PanelDto dto)>();
-                foreach (var path in SnapshotPanels(item.Dir).Where(p => !PlainName(p).EndsWith("-milli", StringComparison.Ordinal)))
+                foreach (var path in SnapshotPanels(item.Dir).Where(p => !PlainName(p).EndsWith("-" + DataNames.International, StringComparison.Ordinal)))
                 {
                     try { var d = Load(path); if (d != null) past.Add((path, d)); }
                     catch (Exception) { }

@@ -18,7 +18,7 @@ namespace DynamicAbility.App
     /// </summary>
     internal static class WatchList
     {
-        private static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DinamikYetenek", "izleme.json");
+        private static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), DataNames.AppFolder, DataNames.AppWatchlistFile);
         private static Dictionary<string, List<WatchItem>> _data;
         public static int Version { get; private set; }
         public static event Action Changed;

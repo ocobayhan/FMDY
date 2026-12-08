@@ -32,7 +32,7 @@ namespace DynamicAbility
 
         private void ReadCommand()
         {
-            string path = Path.Combine(Plugin.OutputFolder(), "komut.json");
+            string path = Path.Combine(Plugin.OutputFolder(), DataNames.CommandFile);
             if (!File.Exists(path)) return;
             var cmd = JsonSerializer.Deserialize<Command>(File.ReadAllText(path));
             if (cmd == null || cmd.Id == _lastCommandId) return;
@@ -131,7 +131,7 @@ namespace DynamicAbility
             };
             string json = JsonSerializer.Serialize(status);
             string folder = Plugin.OutputFolder();
-            string path = Path.Combine(folder, "canli-durum.json");
+            string path = Path.Combine(folder, DataNames.LiveFile);
             // İçerik değişmese de ~5 sn'de bir yazılır (uygulama "eklenti çalışıyor" diye zamana bakar).
             if (json == _lastLiveJson && File.Exists(path) && (DateTime.Now - File.GetLastWriteTime(path)).TotalSeconds < 5) return;
             Directory.CreateDirectory(folder);

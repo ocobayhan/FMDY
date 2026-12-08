@@ -132,7 +132,7 @@ namespace DynamicAbility
             byId = false;
             if (string.IsNullOrWhiteSpace(uidText) || !uint.TryParse(uidText.Trim(), out var uid) || uid == 0) return nameKey;
             byId = true;
-            string path = Path.Combine(Plugin.OutputFolder(), "kariyerler.txt");
+            string path = Path.Combine(Plugin.OutputFolder(), DataNames.CareersFile);
             var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
             var entries = lines.Select(l => l.Split(';')).Where(f => f.Length >= 2).ToList();
             var mine = entries.FirstOrDefault(f => f[0] == uid.ToString());
@@ -155,7 +155,7 @@ namespace DynamicAbility
             bool taken = entries.Any(f => f[1] == nameKey);
             if (!taken)
             {
-                foreach (var file in Directory.GetFiles(Plugin.OutputFolder(), $"durum-{nameKey}-*.json"))
+                foreach (var file in Directory.GetFiles(Plugin.OutputFolder(), $"{DataNames.State}-{nameKey}-*.json"))
                 {
                     var st = Output.LoadState(file);
                     var seen = ParseDate(st?.LastRead) ?? ParseDate(st?.LastUpdate);
@@ -257,7 +257,7 @@ namespace DynamicAbility
         {
             var folder = Plugin.OutputFolder();
             Directory.CreateDirectory(folder);
-            if (Plugin.Diagnostics.Value) File.WriteAllText(Path.Combine(folder, "katalog.txt"), Output.Raw(raw, 80), new UTF8Encoding(true));
+            if (Plugin.Diagnostics.Value) File.WriteAllText(Path.Combine(folder, DataNames.CatalogFile), Output.Raw(raw, 80), new UTF8Encoding(true));
 
             if (!GameText.TryParseGameDate(raw.Get("CurrentGameDate"), out var date))
             {
@@ -309,7 +309,7 @@ namespace DynamicAbility
             var probes = new List<LeagueInfo>();
             var chosen = Choose(raw, save, l =>
             {
-                int flagged = Output.LoadState(Path.Combine(folder, $"durum-{save}-{l.Slug}.json"))?.NotDetailedYear ?? 0;
+                int flagged = Output.LoadState(Path.Combine(folder, $"{DataNames.State}-{save}-{l.Slug}.json"))?.NotDetailedYear ?? 0;
                 if (flagged > 0 && flagged < seasonStartYear) { l.Probe = true; probes.Add(l); }
                 return flagged > 0 && flagged <= seasonStartYear;
             });
@@ -331,12 +331,11 @@ namespace DynamicAbility
             }
 
             // Yazma kilitleri (döngü başına bir kez).
-            string mode = (Plugin.WriteMode.Value ?? "Test").Trim();
-            bool selectedMode = mode.Equals("Secili", StringComparison.OrdinalIgnoreCase);
-            bool realMode = selectedMode || mode.Equals("Acik", StringComparison.OrdinalIgnoreCase);
+            string mode = ConfigValues.WriteMode(Plugin.WriteMode.Value);
+            bool realMode = mode == ConfigValues.Started;
             string writeNote; bool canWrite = false;
-            // Seçili/Açık: başlatılan bütün kariyerlere yazılır (buraya yalnızca başlatılmış kariyer gelir).
-            if (mode.Equals("Kuru", StringComparison.OrdinalIgnoreCase)) writeNote = "yazma modu 'Kuru'";
+            // Started (eski Seçili/Açık): başlatılan bütün kariyerlere yazılır (buraya yalnızca başlatılmış kariyer gelir).
+            if (mode == ConfigValues.WatchOnly) writeNote = "yazma modu 'WatchOnly'";
             else if (!realMode && rawSave.ToLowerInvariant().IndexOf("test", StringComparison.Ordinal) < 0)
                 writeNote = $"yazma modu '{mode}': yalnızca adında 'test' geçen kayıtlara yazılır (bu kayıt: {rawSave})";
             else if (!GameMemory.TryVerifyBuild(out var buildError)) { writeNote = buildError; WarnVersion(buildError); }
@@ -552,7 +551,7 @@ namespace DynamicAbility
         private void LoadNationalPanel(Cycle c)
         {
             if (_panel.HasLeague(PanelDataBuilder.NationalKey)) return;
-            string path = Path.Combine(Plugin.OutputFolder(), $"panel-{c.Save}-milli.json");
+            string path = Path.Combine(Plugin.OutputFolder(), $"{DataNames.Panel}-{c.Save}-{DataNames.International}.json");
             if (!File.Exists(path)) return;
             var loaded = PanelData.FromJson(File.ReadAllText(path));
             if (loaded == null) return;
@@ -916,7 +915,7 @@ namespace DynamicAbility
         private void ShowSchedule(Cycle c)
         {
             DateTime? last = null;
-            foreach (var f in OwnFiles(Plugin.OutputFolder(), "durum", c.Save))
+            foreach (var f in OwnFiles(Plugin.OutputFolder(), DataNames.State, c.Save))
             {
                 var d = ParseDate(Output.LoadState(f)?.LastUpdate);
                 if (d != null && (last == null || d > last)) last = d;
@@ -933,7 +932,7 @@ namespace DynamicAbility
         private const int SnapshotKeep = 16;
 
         private static string[] CareerFiles(string folder, string save) =>
-            OwnFiles(folder, "durum", save).Concat(OwnFiles(folder, "panel", save)).ToArray();
+            OwnFiles(folder, DataNames.State, save).Concat(OwnFiles(folder, "panel", save)).ToArray();
 
         /// <summary>
         /// Kariyerin "tür-önek-*.json" dosyaları. Araştırma (01.12.2026): "X" deseni aynı adlı ikinci kariyerin ("X-kimlik")
@@ -944,7 +943,7 @@ namespace DynamicAbility
             var others = new List<string>();
             try
             {
-                string map = Path.Combine(Plugin.OutputFolder(), "kariyerler.txt");
+                string map = Path.Combine(Plugin.OutputFolder(), DataNames.CareersFile);
                 if (File.Exists(map))
                     others = File.ReadAllLines(map).Select(l => l.Split(';'))
                                  .Where(x => x.Length >= 2 && x[1] != save && x[1].StartsWith(save + "-", StringComparison.Ordinal))
@@ -959,7 +958,7 @@ namespace DynamicAbility
         private static void SnapshotStates(Cycle c)
         {
             string folder = Plugin.OutputFolder();
-            string root = Path.Combine(folder, "gecmis", c.Save);
+            string root = Path.Combine(folder, DataNames.History, c.Save);
             string dir = Path.Combine(root, c.Date.ToString("yyyy-MM-dd"));
             Directory.CreateDirectory(dir);
             foreach (var f in CareerFiles(folder, c.Save)) SnapshotStore.Save(f, dir); // sıkıştırılmış (~10 kat küçük)
@@ -989,17 +988,17 @@ namespace DynamicAbility
                 {
                     long saved = 0;
                     var dirs = new List<string>();
-                    string hist = Path.Combine(folder, "gecmis");
+                    string hist = Path.Combine(folder, DataNames.History);
                     if (Directory.Exists(hist)) dirs.AddRange(Directory.GetDirectories(hist));
-                    string bk = Path.Combine(folder, "yedek");
+                    string bk = Path.Combine(folder, DataNames.Backup);
                     if (Directory.Exists(bk))
                     {
                         // Arşiv sınırı bütün kariyerlere (yalnızca geri alma anında değil): kariyer başına en yeni 2, 60 günden eskisi silinir.
-                        var re = new System.Text.RegularExpressions.Regex(@"^(.+)-geri-alma-\d{8}-\d{6}$");
-                        foreach (var g in Directory.GetDirectories(bk, "*-geri-alma-*").Select(d => (d, m: re.Match(Path.GetFileName(d))))
+                        var re = new System.Text.RegularExpressions.Regex(@"^(.+)-rollback-\d{8}-\d{6}$");
+                        foreach (var g in Directory.GetDirectories(bk, "*-rollback-*").Select(d => (d, m: re.Match(Path.GetFileName(d))))
                                                    .Where(x => x.m.Success).GroupBy(x => x.m.Groups[1].Value))
                             lock (SnapshotStore.Gate) PruneRevertArchives(folder, g.Key, tidy: false);
-                        dirs.AddRange(Directory.GetDirectories(bk, "*-geri-alma-*"));
+                        dirs.AddRange(Directory.GetDirectories(bk, "*-rollback-*"));
                     }
                     foreach (var d in dirs) saved += SnapshotStore.CompressFolder(d);
                     if (saved > 1 << 20) Plugin.L.LogInfo($"Disk düzeni: geçmiş kopyalar sıkıştırıldı, {saved / (1 << 20):N0} MB yer açıldı.");
@@ -1025,7 +1024,7 @@ namespace DynamicAbility
         }
 
         /// <summary>
-        /// Geri alma arşivleri (yedek/&lt;önek&gt;-geri-alma-*): bırakılan zaman çizgisinin verisi, yalnızca elle kurtarma için.
+        /// Geri alma arşivleri (yedek/&lt;önek&gt;-rollback-*): bırakılan zaman çizgisinin verisi, yalnızca elle kurtarma için.
         /// 07.12.2026 denetimi: tek arşiv 2,2 GB'a çıkıyordu. Artık sıkıştırılır; kariyer başına en yeni 2'si kalır, 60 günden
         /// eskisi (en yenisi hariç) silinir.
         /// </summary>
@@ -1033,10 +1032,10 @@ namespace DynamicAbility
         {
             try
             {
-                string dir = Path.Combine(folder, "yedek");
+                string dir = Path.Combine(folder, DataNames.Backup);
                 if (!Directory.Exists(dir)) return;
-                var archives = Directory.GetDirectories(dir, $"{save}-geri-alma-*")
-                    .Where(d => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), "^" + System.Text.RegularExpressions.Regex.Escape(save) + @"-geri-alma-\d{8}-\d{6}$"))
+                var archives = Directory.GetDirectories(dir, $"{save}-rollback-*")
+                    .Where(d => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), "^" + System.Text.RegularExpressions.Regex.Escape(save) + @"-rollback-\d{8}-\d{6}$"))
                     .OrderByDescending(d => d, StringComparer.Ordinal).ToList();
                 for (int i = 0; i < archives.Count; i++)
                 {
@@ -1057,17 +1056,17 @@ namespace DynamicAbility
         {
             string folder = Plugin.OutputFolder();
             DateTime? ahead = null;
-            foreach (var f in OwnFiles(folder, "durum", c.Save))
+            foreach (var f in OwnFiles(folder, DataNames.State, c.Save))
             {
                 var st = Output.LoadState(f);
                 var seen = ParseDate(st?.LastRead) ?? ParseDate(st?.LastUpdate);
                 if (seen != null && seen.Value > c.Date && (ahead == null || seen > ahead)) ahead = seen;
             }
             if (ahead == null) return;
-            string bk = Path.Combine(folder, "yedek", $"{c.Save}-geri-alma-{DateTime.Now:yyyyMMdd-HHmmss}");
+            string bk = Path.Combine(folder, DataNames.Backup, $"{c.Save}-rollback-{DateTime.Now:yyyyMMdd-HHmmss}");
             Directory.CreateDirectory(bk);
             foreach (var f in CareerFiles(folder, c.Save)) File.Move(f, Path.Combine(bk, Path.GetFileName(f)));
-            string root = Path.Combine(folder, "gecmis", c.Save);
+            string root = Path.Combine(folder, DataNames.History, c.Save);
             // Eski zaman çizgisinin ilerideki verisi de arşive (kullanıcı, 03.12.2026: "save geriye alıyorum, baştan ilerleteceğim tüm
             // sezonları"): oyun tarihinden sonraki anlık görüntüler ve tarihli dosyalar (oneriler/yazilanlar/ozet) yerinde kalırsa yeni
             // ilerleyişin dosyalarıyla karışır (sezon raporu eski Haziran görüntüsünü seçer, incelemeler iki ilerleyişi birlikte sayar).
@@ -1077,20 +1076,20 @@ namespace DynamicAbility
                     lock (SnapshotStore.Gate) // arka plan sıkıştırması taşınan klasörde dosya açık tutmasın
                         foreach (var d in Directory.GetDirectories(root).Where(d => ParseDate(Path.GetFileName(d)) is DateTime t && t > c.Date))
                         {
-                            Directory.CreateDirectory(Path.Combine(bk, "gecmis"));
-                            Directory.Move(d, Path.Combine(bk, "gecmis", Path.GetFileName(d)));
+                            Directory.CreateDirectory(Path.Combine(bk, DataNames.History));
+                            Directory.Move(d, Path.Combine(bk, DataNames.History, Path.GetFileName(d)));
                         }
                 var others = new List<string>();
-                string map = Path.Combine(folder, "kariyerler.txt");
+                string map = Path.Combine(folder, DataNames.CareersFile);
                 if (File.Exists(map))
                     others = File.ReadAllLines(map).Select(l => l.Split(';')).Where(x => x.Length >= 2 && x[1] != c.Save && x[1].StartsWith(c.Save + "-", StringComparison.Ordinal))
                                  .Select(x => x[1]).ToList();
-                foreach (var kind in new[] { "oneriler", "yazilanlar", "ozet" })
+                foreach (var kind in new[] { DataNames.Decisions, DataNames.Written, DataNames.Summary })
                     foreach (var f in Directory.GetFiles(folder, $"{kind}-{c.Save}-*"))
                     {
                         string n = Path.GetFileName(f);
                         if (others.Any(o => n.StartsWith($"{kind}-{o}-", StringComparison.Ordinal))) continue; // aynı adla başlayan başka kariyer
-                        var m = System.Text.RegularExpressions.Regex.Match(n, @"(\d{4}-\d{2}-\d{2})(-onizleme)?\.(csv|txt)$");
+                        var m = System.Text.RegularExpressions.Regex.Match(n, @"(\d{4}-\d{2}-\d{2})(-preview)?\.(csv|txt)$");
                         if (m.Success && ParseDate(m.Groups[1].Value) is DateTime fd && fd > c.Date) File.Move(f, Path.Combine(bk, n));
                     }
             }
@@ -1127,8 +1126,8 @@ namespace DynamicAbility
             if (known.Season == null || known.Season.Length < 4 || !int.TryParse(known.Season.Substring(0, 4), out int y0)) return;
             DateTime from = new DateTime(y0, 7, 1), to = new DateTime(y0 + 1, 7, 1);
             var byName = known.Players.GroupBy(kv => kv.Value.Name).Where(g => g.Key != null && g.Count() == 1).ToDictionary(g => g.Key, g => g.First().Value);
-            var files = Directory.GetFiles(Plugin.OutputFolder(), $"oneriler-{c.Save}-{info.Slug}-*.csv")
-                .Where(f => !f.Contains("onizleme"))
+            var files = Directory.GetFiles(Plugin.OutputFolder(), $"{DataNames.Decisions}-{c.Save}-{info.Slug}-*.csv")
+                .Where(f => !f.Contains("-preview."))
                 .Select(f => (f, d: ParseDate(System.Text.RegularExpressions.Regex.Match(Path.GetFileName(f), @"\d{4}-\d{2}-\d{2}").Value)))
                 .Where(x => x.d != null && x.d.Value >= from && x.d.Value < to).OrderBy(x => x.d).ToList();
             var prev = new Dictionary<string, (int apps, int min, double sum)>();
@@ -1241,7 +1240,7 @@ namespace DynamicAbility
         private static List<(string Path, string Key, uint Uid)> BuildCarryIndex(string save, string season)
         {
             var list = new List<(string, string, uint)>();
-            foreach (var f in OwnFiles(Plugin.OutputFolder(), "durum", save))
+            foreach (var f in OwnFiles(Plugin.OutputFolder(), DataNames.State, save))
             {
                 SaveState st;
                 try { st = Output.LoadState(f); } catch (IOException) { continue; }
@@ -1253,7 +1252,7 @@ namespace DynamicAbility
         }
 
         private static string StatePath(Cycle c, LeagueInfo info) =>
-            Path.Combine(Plugin.OutputFolder(), $"durum-{c.Save}-{info.Slug}.json");
+            Path.Combine(Plugin.OutputFolder(), $"{DataNames.State}-{c.Save}-{info.Slug}.json");
 
         private void ProcessLeague(GameRecord raw, GameRecord league, LeagueInfo info, Cycle c)
         {
@@ -1268,7 +1267,7 @@ namespace DynamicAbility
 
             // Tek ligli sürümden geçiş: kullanıcının liginin eski dosyaları yeni adlarına kopyalanır (eskiler yerinde kalır).
             // Hangi lig olduğu eski panelin alt başlığından ("Süper Lig · 2027/28 sezonu · ...") anlaşılır; panel yoksa kendi ligin.
-            var oldState = Path.Combine(folder, $"durum-{c.Save}.json");
+            var oldState = Path.Combine(folder, $"{DataNames.State}-{c.Save}.json");
             var oldPanel = Path.Combine(folder, $"panel-{c.Save}.json");
             bool oldIsThis = info.Own && !File.Exists(statePath);
             if (!File.Exists(statePath) && File.Exists(oldState) && File.Exists(oldPanel))
@@ -1635,11 +1634,11 @@ namespace DynamicAbility
             if (final) note = $"Sezon sonu (kapanış) güncellemesi, {season}. " + note;
             if (result.Committed) Output.SaveState(statePath, state);
 
-            string stamp = $"{c.Save}-{info.Slug}-{date:yyyy-MM-dd}" + (result.Committed ? "" : "-onizleme");
-            File.WriteAllText(Path.Combine(folder, $"oneriler-{stamp}.csv"), Output.Csv(result), utf8Bom);
+            string stamp = $"{c.Save}-{info.Slug}-{date:yyyy-MM-dd}" + (result.Committed ? "" : "-preview");
+            File.WriteAllText(Path.Combine(folder, $"{DataNames.Decisions}-{stamp}.csv"), Output.Csv(result), utf8Bom);
             if (written != null && written.Written > 0)
-                File.WriteAllText(Path.Combine(folder, $"yazilanlar-{stamp}.csv"), written.Csv.ToString(), utf8Bom);
-            File.WriteAllText(Path.Combine(folder, $"ozet-{stamp}.txt"),
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.Written}-{stamp}.csv"), written.Csv.ToString(), utf8Bom);
+            File.WriteAllText(Path.Combine(folder, $"{DataNames.Summary}-{stamp}.txt"),
                 Output.Summary(result, ownClub ?? "-", info.Name, source, written == null, note, written?.Lines), utf8Bom);
 
             var panelData = PanelDataBuilder.Build(result, ownClub, info.Name, note, written != null, result.Committed ? state : null);
@@ -1672,11 +1671,11 @@ namespace DynamicAbility
                       .Append(p.DaysMissed).Append(';').Append(p.OutsideLeague ? 1 : 0).Append(';').Append(p.ClubApps).Append(';').Append(p.ContApps).Append(';')
                       .Append(p.ContRating.ToString("0.00", inv)).Append(';').Append(string.Join(" | ", p.National.Select(n => $"{n.Name} {n.Apps} {n.Rating.ToString("0.00", inv)}")))
                       .Append(';').Append(p.DomApps).Append(';').Append(p.DomRating.ToString("0.00", inv)).Append('\n');
-                File.WriteAllText(Path.Combine(folder, $"veri-{c.Save}-{info.Slug}.csv"), sb.ToString(), new UTF8Encoding(true));
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.Data}-{c.Save}-{info.Slug}.csv"), sb.ToString(), new UTF8Encoding(true));
 
                 // Değer / itibar geçmişi (03.12.2026): veri dosyası her okumada üzerine yazıldığı için ayrı, biriken dosya.
                 // Tarih başına bir kez eklenir (aynı gün ikinci okuma atlanır).
-                string valuePath = Path.Combine(folder, $"deger-{c.Save}-{info.Slug}.csv");
+                string valuePath = Path.Combine(folder, $"{DataNames.Values}-{c.Save}-{info.Slug}.csv");
                 string day = c.Date.ToString("yyyy-MM-dd");
                 if (players.Any(p => p.Rep != null || p.Value != null)
                     && !(File.Exists(valuePath) && File.ReadLines(valuePath).Any(l => l.StartsWith(day + ";", StringComparison.Ordinal))))
@@ -1713,7 +1712,7 @@ namespace DynamicAbility
             state.NatAwarded.Clear(); // ilk sürümün bütün ödülleri (ödül çıkmayan ligler dahil) yeniden değerlendirilir
             var line = new System.Text.RegularExpressions.Regex(@"CA (\d+) -> (\d+)  (.+?): \d+ maç");
             int count = 0;
-            foreach (var file in Directory.GetFiles(folder, $"milli-odul-{save}-{slug}-*.txt"))
+            foreach (var file in Directory.GetFiles(folder, $"{DataNames.TournamentAward}-{save}-{slug}-*.txt"))
             {
                 var stamp = Path.GetFileNameWithoutExtension(file);
                 if (!int.TryParse(stamp.Substring(stamp.Length - 10, 4), out int year)) continue;
@@ -1762,7 +1761,7 @@ namespace DynamicAbility
                 c.Written += written.Written;
             }
             Output.SaveState(statePath, state);
-            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"oneriler-{c.Save}-{info.Slug}-{date:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
+            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{date:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
             int ups = r.Proposals.Count(p => p.DeltaCa > 0), downs = r.Proposals.Count(p => p.DeltaCa < 0);
             c.Committed++; c.Ups += ups; c.Downs += downs;
             string note = $"Kaçan sezon kapanışı ({season}, önceki sezon verisiyle, {late.Count} oyuncu): {ups} ↑, {downs} ↓; "
@@ -1811,7 +1810,7 @@ namespace DynamicAbility
                 last = r;
                 ups += r.Proposals.Count(p => p.DeltaCa > 0);
                 downs += r.Proposals.Count(p => p.DeltaCa < 0);
-                File.WriteAllText(Path.Combine(folder, $"oneriler-{c.Save}-{info.Slug}-{d:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{d:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
             }
             Output.SaveState(statePath, state);
             known = state;
@@ -1890,7 +1889,7 @@ namespace DynamicAbility
                 var lines = new StringBuilder($"Milli turnuva ödülleri (havuz) — {info.Key}, {c.Date:dd.MM.yyyy}" + Environment.NewLine);
                 foreach (var pr in result.Proposals.OrderByDescending(p => p.DeltaCa))
                     lines.AppendLine($"  {pr.P.Name,-28} {pr.P.Team,-22} {pr.P.Age,2}y  CA {pr.Ca} => {pr.Ca + pr.DeltaCa}  {pr.Reason}  {pr.Written}");
-                File.WriteAllText(Path.Combine(folder, $"milli-odul2-{c.Save}-{info.Slug}-{c.Date:yyyy-MM-dd}.txt"), lines.ToString(), new UTF8Encoding(true));
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.TournamentAward2}-{c.Save}-{info.Slug}-{c.Date:yyyy-MM-dd}.txt"), lines.ToString(), new UTF8Encoding(true));
                 c.Notes.Add($"{info.Name}: milli turnuva {result.Proposals.Count} oyuncu");
                 Plugin.L.LogInfo(lines.ToString());
             }
@@ -1901,10 +1900,10 @@ namespace DynamicAbility
         private void BuildNationalPanel(Cycle c)
         {
             var folder = Plugin.OutputFolder();
-            string prefix = $"durum-{c.Save}-";
+            string prefix = $"{DataNames.State}-{c.Save}-";
             var states = new List<(string league, SaveState state)>();
             // Denetim (05.12.2026): ham desen "Yeni_test" kariyerine "Yeni_test-2002095288"in dosyalarını da katıyordu -> OwnFiles.
-            foreach (var file in OwnFiles(folder, "durum", c.Save))
+            foreach (var file in OwnFiles(folder, DataNames.State, c.Save))
             {
                 string slug = Path.GetFileNameWithoutExtension(file).Substring(prefix.Length);
                 SaveState state;
@@ -1914,7 +1913,7 @@ namespace DynamicAbility
             }
             var pd = PanelDataBuilder.BuildNational(states, c.Date);
             if (pd.Tabs.Count == 0) return;
-            try { File.WriteAllText(Path.Combine(folder, $"panel-{c.Save}-milli.json"), pd.ToJson(), new UTF8Encoding(false)); }
+            try { File.WriteAllText(Path.Combine(folder, $"{DataNames.Panel}-{c.Save}-{DataNames.International}.json"), pd.ToJson(), new UTF8Encoding(false)); }
             catch (Exception e) { Plugin.L.LogWarning("Milli turnuva paneli kaydedilemedi: " + e.Message); }
             _panel.SetData(pd, showToast: false);
         }

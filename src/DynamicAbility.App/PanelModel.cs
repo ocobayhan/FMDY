@@ -77,8 +77,9 @@ namespace DynamicAbility.App
                 string name = System.IO.Path.GetFileNameWithoutExtension(path).Substring("panel-".Length);
                 PanelFile pf;
                 string prefix = known.FirstOrDefault(p => name.StartsWith(p + "-", StringComparison.Ordinal));
-                if (name.EndsWith("-milli", StringComparison.Ordinal) && (prefix == null || name.Length - 6 == prefix.Length))
-                    pf = new PanelFile { Career = name.Substring(0, name.Length - 6), Slug = "milli", National = true, Display = "International tournaments" };
+                string intl = "-" + DataNames.International;
+                if (name.EndsWith(intl, StringComparison.Ordinal) && (prefix == null || name.Length - intl.Length == prefix.Length))
+                    pf = new PanelFile { Career = name.Substring(0, name.Length - intl.Length), Slug = "milli", National = true, Display = "International tournaments" };
                 else if (prefix != null)
                 {
                     string slug = name.Substring(prefix.Length + 1);

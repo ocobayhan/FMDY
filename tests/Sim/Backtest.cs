@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Text;
 using DynamicAbility;
 
 /// <summary>
-/// Gerçek oyun verisiyle geriye dönük test: eklentinin her güncellemede yazdığı oneriler-*.csv dosyalarından oyuncuları
+/// Gerçek oyun verisiyle geriye dönük test: eklentinin her güncellemede yazdığı oneriler-*.csv (decisions-*.csv) dosyalarından oyuncuları
 /// yeniden kurar, güncel formülden geçirir ve eski formülün gerçekte verdiğiyle (CSV'deki ΔCA) karşılaştırır.
 /// Kullanım: dotnet run --project tests/Sim -- backtest "BepInEx/DynamicAbility" "Super_Lig_test"
 /// </summary>
@@ -23,8 +23,8 @@ internal static class Backtest
 
     public static int Run(string folder, string save, string[] options = null)
     {
-        var files = Directory.GetFiles(folder, $"oneriler-{save}-*.csv")
-            .Where(f => !f.Contains("onizleme")).OrderBy(f => f).ToList();
+        var files = Directory.GetFiles(folder, $"{DataNames.Decisions}-{save}-*.csv")
+            .Where(f => !f.Contains("-preview.")).OrderBy(f => f).ToList();
         if (files.Count == 0) { Console.WriteLine("CSV bulunamadı."); return 1; }
 
         // Canlı eklentiyle aynı: iki ayda bir güncelleme (LeagueCycle.NewSettings).
@@ -57,7 +57,7 @@ internal static class Backtest
                                            "yyyy-MM-dd", CultureInfo.InvariantCulture);
             int y = date.Month >= 7 ? date.Year : date.Year - 1;
             string season = $"{y}/{(y + 1) % 100:00}";
-            var summary = file.Replace("oneriler-", "ozet-").Replace(".csv", ".txt");
+            var summary = file.Replace(DataNames.Decisions + "-", DataNames.Summary + "-").Replace(".csv", ".txt");
             bool closing = File.Exists(summary) && File.ReadAllText(summary).Contains("Sezon sonu (kapanış)");
 
             if (currentSeason != null && season != currentSeason) Report(currentSeason, newTotal, oldTotal, gameDev, lastRow);

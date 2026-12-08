@@ -88,7 +88,7 @@ FMDY did not update a league
     "NOT PLAYABLE in your save" in Ctrl+F9 > Leagues.
 
 Something went wrong in a career
-  - Save backups: BepInEx\DynamicAbility\kayit-yedekleri\ (also listed in the app under Settings > Save backups).
+  - Save backups: BepInEx\DynamicAbility\save-backups\ (also listed in the app under Settings > Save backups).
   - Logs for a bug report: BepInEx\LogOutput.log
 
 

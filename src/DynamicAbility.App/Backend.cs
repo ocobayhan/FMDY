@@ -9,11 +9,11 @@ using System.Text.RegularExpressions;
 
 namespace DynamicAbility.App
 {
-    /// <summary>FM klasörü, eklentinin dosyaları ve uygulamanın kendi ayarı (%AppData%\DinamikYetenek\ayarlar.json).</summary>
+    /// <summary>FM klasörü, eklentinin dosyaları ve uygulamanın kendi ayarı (%AppData%\FMDY\settings.json).</summary>
     internal static class GameFolder
     {
         public const int SteamAppId = 4530370; // Football Manager 27
-        private static readonly string SettingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DinamikYetenek", "ayarlar.json");
+        private static readonly string SettingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), DataNames.AppFolder, DataNames.AppSettingsFile);
 
         private sealed class AppSettings { public string FmFolder { get; set; } }
 
@@ -21,8 +21,8 @@ namespace DynamicAbility.App
 
         public static string BepInEx => Path.Combine(Root, "BepInEx");
         public static string DataFolder => Path.Combine(BepInEx, "DynamicAbility");
-        public static string LiveFile => Path.Combine(DataFolder, "canli-durum.json");
-        public static string CommandFile => Path.Combine(DataFolder, "komut.json");
+        public static string LiveFile => Path.Combine(DataFolder, DataNames.LiveFile);
+        public static string CommandFile => Path.Combine(DataFolder, DataNames.CommandFile);
         public static string ConfigFile => Path.Combine(BepInEx, "config", "local.dynamicability.fm27.cfg");
         public static string LogFile => Path.Combine(BepInEx, "LogOutput.log");
         public static string DoorstopFile => Path.Combine(Root, "doorstop_config.ini");
@@ -81,8 +81,8 @@ namespace DynamicAbility.App
 
         public static string SavesFolder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", "Football Manager 27", "games");
-        public static string BackupFolder => Path.Combine(DataFolder, "kayit-yedekleri");
-        public static string CareerMapFile => Path.Combine(DataFolder, "kariyerler.txt");
+        public static string BackupFolder => Path.Combine(DataFolder, DataNames.SaveBackups);
+        public static string CareerMapFile => Path.Combine(DataFolder, DataNames.CareersFile);
     }
 
     /// <summary>kariyerler.txt: "kimlik;önek;menajer;kayıt adı;ilk görülme" (eklentinin kariyer ayrımı).</summary>
@@ -145,7 +145,7 @@ namespace DynamicAbility.App
         /// <summary>Kariyerin lig seçimini eklentinin okuduğu dosyaya yazar (ligler-&lt;önek&gt;.txt; satır başına "Ad (Ülke)").</summary>
         public static void WriteLeagueChoice(string career, IEnumerable<string> keys)
         {
-            string path = Path.Combine(GameFolder.DataFolder, $"ligler-{career}.txt");
+            string path = Path.Combine(GameFolder.DataFolder, $"{DataNames.Leagues}-{career}.txt");
             Directory.CreateDirectory(GameFolder.DataFolder);
             var lines = new List<string> { "# FMDY: bu kariyerde izlenen ligler (Ctrl+F9 ya da FMDY uygulamasından değiştirilir)" };
             lines.AddRange(keys);
@@ -254,7 +254,7 @@ namespace DynamicAbility.App
                 lines.Insert(end, $"{name} = {kv.Value}");
                 lines.Insert(end + 1, "");
             }
-            File.Copy(GameFolder.ConfigFile, GameFolder.ConfigFile + ".uygulama-yedek", true);
+            File.Copy(GameFolder.ConfigFile, GameFolder.ConfigFile + ".app-backup", true);
             File.WriteAllLines(GameFolder.ConfigFile, lines, new UTF8Encoding(true));
         }
     }
@@ -433,9 +433,9 @@ namespace DynamicAbility.App
 
         private static readonly Regex TrDate = new(@"\b(\d{2})\.(\d{2})\.(\d{4})\b", RegexOptions.Compiled);
 
-        private static string WriteMode(string mode) => mode.Trim() switch
+        private static string WriteMode(string mode) => ConfigValues.WriteMode(mode) switch
         {
-            "Secili" => "all started careers", "Kuru" => "dry run", _ => mode.Trim(),
+            ConfigValues.Started => "all started careers", ConfigValues.WatchOnly => "watch only", _ => "test",
         };
 
         /// <summary>Teknik ayrıntıları (klasör yolları, eski ad) kullanıcı diline çevirir; gösterilmeyecek satır için null.</summary>

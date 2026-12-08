@@ -297,8 +297,8 @@
                   <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <TextBlock Text="Form impact" VerticalAlignment="Center"/>
                   <ComboBox Grid.Column="1" x:Name="SetImpact" Margin="0,4">
-                    <ComboBoxItem Tag="Standart" Content="Standard (default)"/>
-                    <ComboBoxItem Tag="Guclu" Content="Stronger"/>
+                    <ComboBoxItem Tag="Standard" Content="Standard (default)"/>
+                    <ComboBoxItem Tag="Stronger" Content="Stronger"/>
                   </ComboBox>
                   <TextBlock Grid.Column="2" Text="Stronger: great and poor seasons leave a bigger mark on players. League and age averages stay the same. Applies from the next update." Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="14,0,0,0"/>
                 </Grid>
@@ -338,8 +338,8 @@
                   <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <TextBlock Text="What FMDY may change" VerticalAlignment="Center"/>
                   <ComboBox Grid.Column="1" x:Name="SetWriteMode" Margin="0,4" MaxWidth="480" HorizontalAlignment="Stretch" SelectionChanged="SetWriteMode_Changed">
-                    <ComboBoxItem Tag="Secili" Content="Change players in careers you started (recommended)"/>
-                    <ComboBoxItem Tag="Kuru" Content="Watch only — never changes players"/>
+                    <ComboBoxItem Tag="Started" Content="Change players in careers you started (recommended)"/>
+                    <ComboBoxItem Tag="WatchOnly" Content="Watch only — never changes players"/>
                     <ComboBoxItem Tag="Test" Content="Test — only saves with &quot;test&quot; in their name"/>
                   </ComboBox>
                 </Grid>

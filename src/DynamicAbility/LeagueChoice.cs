@@ -52,7 +52,7 @@ namespace DynamicAbility
         private bool _leaguesOpen; // Ctrl+F9'da lig listesi açık (başlatılmış kariyerde "Leagues")
         private bool _leaguesChanged;
 
-        private static string SelectionPath(string save) => Path.Combine(Plugin.OutputFolder(), $"ligler-{save}.txt");
+        private static string SelectionPath(string save) => Path.Combine(Plugin.OutputFolder(), $"{DataNames.Leagues}-{save}.txt");
 
         /// <summary>Katalog (itibar sıralı) okuması.</summary>
         private static List<LeagueInfo> ReadCatalog(GameRecord raw)
@@ -114,7 +114,7 @@ namespace DynamicAbility
             catch (Exception e) { Plugin.L.LogWarning("Lig seçimi okunamadı: " + e.Message); }
             string folder = Plugin.OutputFolder();
             foreach (var l in catalog)
-                if (File.Exists(Path.Combine(folder, $"durum-{save}-{l.Slug}.json"))) set.Add(l.Key);
+                if (File.Exists(Path.Combine(folder, $"{DataNames.State}-{save}-{l.Slug}.json"))) set.Add(l.Key);
             if (set.Count == 0) foreach (var l in candidates.Take(LeagueDefaultOn)) set.Add(l.Key);
             return set;
         }
@@ -149,7 +149,7 @@ namespace DynamicAbility
                 string folder = Plugin.OutputFolder();
                 LeagueOptions = list.Select(l =>
                 {
-                    var st = Output.LoadState(Path.Combine(folder, $"durum-{save}-{l.Slug}.json"));
+                    var st = Output.LoadState(Path.Combine(folder, $"{DataNames.State}-{save}-{l.Slug}.json"));
                     return new LeagueOption
                     {
                         Key = l.Key, Name = l.Name, Nation = l.Nation,

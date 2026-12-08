@@ -26,7 +26,7 @@ namespace DynamicAbility
         {
             string folder = Plugin.OutputFolder();
             Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, $"arayuz-dokum-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
+            string path = Path.Combine(folder, $"{DataNames.UiDump}-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
             var sb = new StringBuilder();
             int elements = 0, nodes = 0;
             try { elements = DumpVisual(sb, ownPanelPrefix); }

@@ -48,12 +48,12 @@ namespace DynamicAbility
             string folder = Path.GetDirectoryName(path), name = Path.GetFileName(path);
             try
             {
-                string bad = Path.Combine(folder, "yedek", "bozuk");
+                string bad = Path.Combine(folder, DataNames.Backup, DataNames.Corrupt);
                 Directory.CreateDirectory(bad);
                 File.Copy(path, Path.Combine(bad, $"{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}-{name}"), true);
             }
             catch (Exception) { }
-            string hist = Path.Combine(folder, "gecmis");
+            string hist = Path.Combine(folder, DataNames.History);
             if (Directory.Exists(hist))
                 lock (SnapshotStore.Gate)
                 foreach (var copy in Directory.GetFiles(hist, name, SearchOption.AllDirectories)
@@ -65,12 +65,12 @@ namespace DynamicAbility
                         var st = JsonSerializer.Deserialize<SaveState>(SnapshotStore.ReadText(copy));
                         if (st == null) continue;
                         SnapshotStore.Restore(copy, path);
-                        Warn?.Invoke($"Durum dosyası bozuktu ({name}: {error}); {copy} kopyası geri yüklendi, bozuk dosya yedek/bozuk klasöründe.");
+                        Warn?.Invoke($"Durum dosyası bozuktu ({name}: {error}); {copy} kopyası geri yüklendi, bozuk dosya backup/corrupt klasöründe.");
                         return st;
                     }
                     catch (Exception) { }
                 }
-            Warn?.Invoke($"Durum dosyası bozuktu ({name}: {error}) ve sağlam kopyası yok; bu lig sıfırdan başlıyor. Bozuk dosya yedek/bozuk klasöründe.");
+            Warn?.Invoke($"Durum dosyası bozuktu ({name}: {error}) ve sağlam kopyası yok; bu lig sıfırdan başlıyor. Bozuk dosya backup/corrupt klasöründe.");
             return null;
         }
 

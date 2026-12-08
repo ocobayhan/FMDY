@@ -7,6 +7,8 @@ using DynamicAbility;
 // Formülün oyunsuz denemesi: sahte bir ligi 3 sezon oynatır, kuralları doğrular.
 // "backtest <klasör> <kayıt>": gerçek oyun verisiyle geriye dönük test (Backtest.cs).
 if (args.Length >= 3 && args[0] == "backtest") return Backtest.Run(args[1], args[2], args.Skip(3).ToArray());
+// migrate <klasör>: eski Türkçe dosya adlarını yenilerine taşır (DataNames.Migrate); taşınamayan öğe sayısını döndürür.
+if (args.Length >= 2 && args[0] == "migrate") return DataNames.Migrate(args[1], Console.WriteLine);
 // dagit <ham hex> <mevki> <yaş> <CA adedi>: aynı oyuncuda yayma kapalı (0) / açık dağılım karşılaştırması (200 tekrarın ortalaması, ham puan).
 if (args.Length >= 5 && args[0] == "dagit")
 {

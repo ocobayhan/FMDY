@@ -219,10 +219,10 @@ namespace DynamicAbility
         // −10 ve altı 37 -> 67. Varsayılan (Standart) uzun süre test edilen 1,25 / 0,02.
         public double StepScale = 1.25;       // bütün aylık adımların katsayısı (03.12.2026: uçlar genişlesin; geri almak için 1)
 
-        /// <summary>Etki gücü seçimi: "Guclu" adımları ve sezon sonu sınırını genişletir; başka her değer Standart.</summary>
+        /// <summary>Etki gücü seçimi: "Stronger" (eski adıyla "Guclu") adımları ve sezon sonu sınırını genişletir; başka her değer Standard.</summary>
         public Settings ApplyImpact(string impact)
         {
-            if (string.Equals(impact?.Trim(), "Guclu", StringComparison.OrdinalIgnoreCase)) { StepScale = 1.5; ReconcileRampStep = 0.015; }
+            if (ConfigValues.Impact(impact) == ConfigValues.Stronger) { StepScale = 1.5; ReconcileRampStep = 0.015; }
             return this;
         }
         public double AccDecay = 0.5;         // "beklentiye yakın" oynanan her güncellemede eski birikim bu oranla söner

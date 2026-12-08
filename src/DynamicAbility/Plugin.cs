@@ -18,6 +18,7 @@ namespace DynamicAbility
         public static void Start(ConfigFile config, ManualLogSource log, Il2CppSystem.Object owner, bool reload)
         {
             Plugin.Init(config, log);
+            Plugin.MigrateNames();
             // Yönetim uygulaması (Haziran 2027): eklenti kapalıyken de denetleyici çalışır (yalnızca canlı durum + komutlar), böylece
             // uygulamadan açılıp kapatılabilir.
             _controller = new Controller(owner);
@@ -72,65 +73,87 @@ namespace DynamicAbility
             L = log;
             Output.Warn = m => log.LogWarning(m);
             Cfg = Config;
-            Enabled = Config.Bind("General", "Enabled", true, "Modu aç/kapat.");
+            Enabled = Config.Bind("General", "Enabled", true, "Turn FMDY on or off.");
             HotkeyText = Config.Bind("General", "Hotkey", "Ctrl+F6",
-                "Elle güncelleme (uygulamadaki 'Refresh lists now' ile aynı): oyun boştayken ligleri okur, vadesi gelmişse günceller. Biçim: [Ctrl+][Shift+][Alt+]<F1-F24, A-Z, 0-9>.");
+                "Manual update (same as 'Refresh lists now' in the app): reads the leagues while the game is idle and updates them if an update is due. Format: [Ctrl+][Shift+][Alt+]<F1-F24, A-Z, 0-9>.");
             MinDaysBetweenUpdates = Config.Bind("General", "MinDaysBetweenUpdates", 14,
-                "Son güncellemeden bu kadar oyun günü geçmeden basılırsa yalnızca önizleme yazılır, durum ilerletilmez.");
+                "If the manual update is pressed sooner than this many game days after the last update, only a preview is written and nothing advances.");
             // Yayın varsayılanı (denetim 05.12.2026): "Test" yeni kullanıcıda hiçbir şeyi değiştirmiyor, uygulama yine "All good" diyordu.
             // Yazma zaten yalnızca "Bu kariyerde başlat" (onaylı) denmiş kariyerlerde; mevcut cfg dosyalarındaki değer korunur.
-            WriteMode = Config.Bind("General", "WriteMode", "Secili",
-                "Oyuna yazma: 'Kuru' = hiç yazma, yalnızca öneri dosyaları; 'Test' = yalnızca kayıt adında 'test' geçen kariyerlere yaz; "
-                + "'Secili' / 'Acik' = başlatılan (ActiveCareers) bütün kariyerlere yaz (asıl kariyer için). Başlatılmamış kariyerde hiçbir modda bir şey yapılmaz.");
+            WriteMode = Config.Bind("General", "WriteMode", ConfigValues.Started,
+                "Changing players: 'Started' = in every career FMDY was started in (recommended); 'WatchOnly' = never change players, only follow them; "
+                + "'Test' = only in saves with 'test' in their name. In a career where FMDY wasn't started nothing happens in any mode.");
             // Kullanıcı (01.12.2026, asıl kariyere geçiş hazırlığı): "Acik" bilgisayardaki bütün kayıtlara yazıyordu -> seçili kariyerler.
             // Kullanıcı (01.12.2026: "kariyer açınca direkt okumasın, başla tuşu olsun"): FMDY yalnızca başlatılan kariyerlerde çalışır.
             ActiveCareers = Config.Bind("General", "ActiveCareers", "",
-                "FMDY'nin çalıştığı kariyerlerin dosya önekleri (kariyerler.txt'deki ikinci alan), virgülle. Listede olmayan kariyerde hiçbir okuma/yazma yapılmaz. Yönetim uygulamasındaki 'Bu kariyerde başlat' ekler.");
+                "Careers FMDY runs in (file prefixes, the second field in careers.txt), comma-separated. Nothing is read or changed in other careers. 'Start in this career' adds to this list.");
             WriteCareers = Config.Bind("General", "WriteCareers", "",
-                "WriteMode = Secili iken yazılacak kariyerlerin dosya önekleri (kariyerler.txt'deki ikinci alan), virgülle. Yönetim uygulamasından seçilir.");
+                "No longer used: players change in every career listed in ActiveCareers.");
             AutoUpdate = Config.Bind("General", "AutoUpdate", true,
-                "Oyun tarihini izleyip güncellemeyi kendiliğinden yap (lig sezonu sürerken, oyun boştayken). Kapalıysa yalnızca kısayolla.");
+                "Update on its own as the game date moves on (during the league season, while the game is idle). When off, only with the hotkey.");
             AutoIntervalDays = Config.Bind("General", "AutoIntervalDays", 18,
-                "Otomatik güncellemeler arası oyun günü (sezonda ~20 güncelleme için 18).");
+                "Game days between automatic updates when UpdateDayOfMonth is 0.");
             PanelHotkey = Config.Bind("General", "PanelHotkey", "Ctrl+F9",
-                "Oyun içi FMDY kutusunu açar/kapatır (durum, aç/kapat, elle güncelleme).");
+                "Opens or closes the in-game FMDY panel (status, on/off, leagues, update now, open the app).");
             ShowToast = Config.Bind("General", "ShowToast", true,
-                "Güncellemeden sonra ekranın sağ altında birkaç saniyelik bildirim göster.");
+                "Show a short notification in the bottom-right corner after an update.");
             LeagueCount = Config.Bind("Leagues", "LeagueCount", 10,
-                "Artık kullanılmıyor (07.12.2026): ligler kariyer başına seçilir (Ctrl+F9 > Leagues ya da FMDY uygulaması; ligler-<önek>.txt).");
+                "No longer used: leagues are chosen per career (Ctrl+F9 > Leagues or the FMDY app; leagues-<prefix>.txt).");
             LeagueContinent = Config.Bind("Leagues", "LeagueContinent", "Europe",
-                "Liglerin seçildiği kıta (Europe/Avrupa/Europa… oyunun dili fark etmez). Boş bırakılırsa tüm dünyanın itibara göre ilk N ligi.");
+                "Continent the league list comes from (Europe; the game language doesn't matter). Empty = the top leagues of the whole world.");
             Diagnostics = Config.Bind("Developer", "Diagnostics", false,
-                "Ham okuma dökümünü (ham-veri.txt) ve PersonReference/TeamReference özellik adlarını da yaz.");
+                "Developer: also write raw read dumps (catalog.txt) and property names.");
             // Araştırma (01.12.2026): Ctrl+F6'nın yanında, varsayılan açık ve ikinci basışta bütün kadroya yazıyordu -> varsayılan kapalı.
             WriteTestHotkey = Config.Bind("Developer", "WriteTestHotkey", "",
-                "Yazma testi (geliştirici): yalnızca adında 'test' geçen kayıtta, kadrondan bir oyuncunun CA'sını +1 yazar; sonraki basışlarda kalıcılığı raporlar. Boş = kapalı (önerilen).");
+                "Developer write test, only in saves with 'test' in their name. Empty = off (recommended).");
             DiscoveryHotkey = Config.Bind("Developer", "DiscoveryHotkey", "",
-                "Boş = kapalı (önerilen). Çoklu lig keşfi: oyunun Dünya menüsünü ve turnuvaların özelliklerini kesif-*.txt dosyalarına yazar (oyuna yazmaz).");
+                "Developer league discovery (writes discovery-*.txt, never changes the game). Empty = off (recommended).");
             UpdateDayOfMonth = Config.Bind("General", "UpdateDayOfMonth", 10,
-                "Form güncellemesi her ayın bu gününde (1-28). 0 = AutoIntervalDays aralığıyla (18 gün).");
+                "Day of the month the update runs on, every second month (1-28). 0 = every AutoIntervalDays game days.");
             LockDuringUpdate = Config.Bind("General", "LockDuringUpdate", true,
-                "Güncelleme sürerken ekranı kilitler (Devam/tatil düğmelerine tıklanamaz); ilerleme ve İptal düğmesi gösterilir. En fazla 6 dakika. "
-                + "Parçalı güncelleme açıkken yalnızca elle güncellemede, milli turnuva ödülünde ve 10 günden fazla geciken dönemde kullanılır.");
+                "Hold the game while a one-go update runs (Continue and holiday can't be pressed; progress and a Cancel button are shown; at most 6 minutes). "
+                + "With ChunkedUpdate on, only used for manual updates, tournament awards and periods more than 10 days late.");
             // Kullanıcı (04.12.2026: "2 ayda bir oyunu durdurma, oyun ilerlerse yapamama ... çok mini parçalara bölerek çözebilir miyiz"):
             // otomatik güncelleme ekranı kilitlemeden, oyun boştayken lig lig yapılır; Devam'a basılınca o an okunan lig bırakılır,
             // kalanlar sonraki duraklamada sürer.
             ChunkedUpdate = Config.Bind("General", "ChunkedUpdate", true,
-                "Parçalı güncelleme: otomatik güncelleme oyunu kilitlemeden, oyun boştayken lig lig yapılır. Devam'a basılırsa yarım kalan lig "
-                + "bırakılır, kalanlar oyun bir sonraki durduğunda sürer. Dönem 10 günden fazla gecikirse kilitli (tek seferde) güncelleme yapılır.");
+                "Update without pausing: automatic updates run league by league while the game is idle. Pressing Continue leaves the current league "
+                + "for later; the rest continue the next time the game stops. A period more than 10 days late is updated in one go.");
             // Kullanıcı (04.12.2026): "oyunda özgün tema kullananlar için oyun dışı kullanma seçeneği; oyun içindeki görselleştirmeleri
             // kaldırırız" -> kapalıyken portaldaki FMDY sekmesi ve oyuncu profilindeki bölüm eklenmez (FMDY uygulaması kullanılır).
             InGameDisplay = Config.Bind("General", "InGameDisplay", true,
-                "Oyun içi görünüm: portalda FMDY sekmesi ve oyuncu profilinde sezon formu. Özel arayüz teması (skin) kullananlar kapatıp FMDY uygulamasını kullanabilir.");
+                "In-game display: the Portal FMDY tab and season form on the player profile. Skin users can turn it off and use the FMDY app.");
             // Kullanıcı (08.12.2026): "ayar seçeneği ekleyelim, şimdiki ayarı uzun süre test ettik, kullanıcı hangisini istediğini seçsin".
-            Impact = Config.Bind("General", "Impact", "Standart",
-                "Form etkisinin gücü: 'Standart' (uzun süre test edilen) ya da 'Guclu' (iyi/kötü sezonlar daha fazla iz bırakır; lig ve yaş "
-                + "ortalamaları aynı kalır). Sonraki güncellemeden itibaren geçerli.");
+            Impact = Config.Bind("General", "Impact", ConfigValues.Standard,
+                "Form impact: 'Standard' (default, tested the longest) or 'Stronger' (great and poor seasons leave a bigger mark; league and age "
+                + "averages stay the same). Applies from the next update.");
             HolidaySnapshots = Config.Bind("General", "HolidaySnapshots", true,
-                "Tatilde arka planda yalnızca okuma: her lig için 18 günde bir oyuncu istatistiklerinin fotoğrafı (tatil-*.json). Dönüşte fotoğraflar sırayla işlenir ve oyuna o zaman yazılır.");
+                "While on holiday, read player stats in the background every 18 days (holiday-*.json, read only). They are applied when you return.");
             WriteTestAmount = Config.Bind("Developer", "WriteTestAmount", 10,
-                "Yazma testinin nitelik aşamasında oyuncunun ilk CA'sına göre toplam CA artışı (nitelikler buna göre dağıtılır, gerekirse PA = CA+5). Ekranda görünsün diye büyük.");
+                "Developer write test amount.");
         }
+
+        /// <summary>
+        /// 08.12.2026 (kullanıcı: "türkçe kısım kalmasın, dosya falan filan"): ayar değerleri İngilizceye (Secili -> Started,
+        /// Guclu -> Stronger) ve veri klasöründeki eski Türkçe adlar yenilerine bir kez taşınır. Taşınamayan (kilitli) öğe kalırsa
+        /// FMDY bu oturumda duraklar: eski adlı durum dosyası görülmeyip lig "sıfırdan başlamış" sanılmasın.
+        /// </summary>
+        internal static void MigrateNames()
+        {
+            string wm = ConfigValues.WriteMode(WriteMode.Value);
+            if (wm != WriteMode.Value) { L.LogInfo($"Ayar: WriteMode '{WriteMode.Value}' -> '{wm}'."); WriteMode.Value = wm; }
+            string im = ConfigValues.Impact(Impact.Value);
+            if (im != Impact.Value) { L.LogInfo($"Ayar: Impact '{Impact.Value}' -> '{im}'."); Impact.Value = im; }
+            int failed;
+            try { failed = DataNames.Migrate(OutputFolder(), m => L.LogInfo(m)); }
+            catch (Exception e) { L.LogError("Dosya adları taşınamadı: " + e); failed = 1; }
+            NamesMigrationFailed = failed > 0;
+            if (NamesMigrationFailed)
+                L.LogWarning("Bazı FMDY dosyaları taşınamadı (başka bir program kullanıyor olabilir); FMDY bu oturumda duraklatıldı. Oyunu yeniden başlatın.");
+        }
+
+        /// <summary>Eski dosya adları taşınamadıysa true: FMDY bu oturumda okuma/yazma yapmaz (güvenli mod).</summary>
+        internal static bool NamesMigrationFailed;
 
         internal static string OutputFolder() => Path.Combine(Paths.BepInExRootPath, "DynamicAbility");
     }

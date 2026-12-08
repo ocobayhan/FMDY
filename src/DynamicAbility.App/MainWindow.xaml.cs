@@ -143,9 +143,9 @@ namespace DynamicAbility.App
             else if (!string.IsNullOrEmpty(st.Uyari))
                 SetState("Heads up: players are not being changed", En.T(st.Uyari), Red, "Writing off");
             // Denetim (05.12.2026): Test/Kuru modunda "All good" diyordu ama oyuncular değişmiyordu.
-            else if (string.Equals(st.YazmaModu, "Kuru", StringComparison.OrdinalIgnoreCase))
+            else if (!string.IsNullOrEmpty(st.YazmaModu) && ConfigValues.WriteMode(st.YazmaModu) == ConfigValues.WatchOnly)
                 SetState("Watching only", "FMDY reads the leagues and shows how players are doing, but it never changes players (write mode: watch only). You can change this in Settings.", Yellow, "Watch only");
-            else if (string.Equals(st.YazmaModu, "Test", StringComparison.OrdinalIgnoreCase) && !(st.KariyerAdi ?? "").ToLowerInvariant().Contains("test"))
+            else if (!string.IsNullOrEmpty(st.YazmaModu) && ConfigValues.WriteMode(st.YazmaModu) == ConfigValues.Test && !(st.KariyerAdi ?? "").ToLowerInvariant().Contains("test"))
                 SetState("Watching only in this career", $"Write mode is Test, so players change only in saves with \"test\" in their name; \"{st.KariyerAdi}\" is only watched. To change players here, pick \"Change players in careers you started\" in Settings.", Yellow, "Watch only");
             else
                 SetState("All good", "FMDY is running. Players are updated on their own every second month; you don't need to do anything.", Green, "Running");
@@ -260,22 +260,17 @@ namespace DynamicAbility.App
 
         private void SetMode(string mode)
         {
-            switch (mode)
+            switch (string.IsNullOrEmpty(mode) ? "" : ConfigValues.WriteMode(mode))
             {
-                case "Test":
+                case ConfigValues.Test:
                     ModeChipText.Text = "Test mode"; ModeChipText.Foreground = Green; ModeChip.Background = Ui.Brush("#1C3322");
                     ModeChip.ToolTip = "Only saves with \"test\" in their name are changed; your main career is not touched.";
                     break;
-                case "Secili":
-                    ModeChipText.Text = "Selected careers"; ModeChipText.Foreground = Green; ModeChip.Background = Ui.Brush("#1C3322");
-                    ModeChip.ToolTip = "FMDY only writes to the careers ticked in Settings.";
-                    break;
-                case "Kuru":
+                case ConfigValues.WatchOnly:
                     ModeChipText.Text = "Dry mode (no writing)"; ModeChipText.Foreground = Ui.Dim; ModeChip.Background = Ui.Brush("#232733");
                     ModeChip.ToolTip = "FMDY calculates but doesn't write to any save.";
                     break;
-                case "Acik":
-                    // Eklentide Açık = Seçili: başlatılan bütün kariyerler.
+                case ConfigValues.Started:
                     ModeChipText.Text = "Started careers"; ModeChipText.Foreground = Green; ModeChip.Background = Ui.Brush("#1C3322");
                     ModeChip.ToolTip = "FMDY changes players only in the careers you started it in.";
                     break;
@@ -718,11 +713,10 @@ namespace DynamicAbility.App
             catch (Exception ex) { SettingsResult.Foreground = Ui.Down; SettingsResult.Text = "The settings file can't be read right now (the game may be writing it); try again in a moment. " + ex.Message; return; }
             string Get(string k, string def = "") => v.TryGetValue(k, out var x) ? x : def;
             SetDay.Text = Get("General.UpdateDayOfMonth", "10");
-            string impact = Get("General.Impact", "Standart");
+            string impact = ConfigValues.Impact(Get("General.Impact", ConfigValues.Standard));
             SetImpact.SelectedItem = SetImpact.Items.Cast<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, impact, StringComparison.OrdinalIgnoreCase))
                                      ?? SetImpact.Items[0];
-            string mode = Get("General.WriteMode", "Secili");
-            if (mode.Equals("Acik", StringComparison.OrdinalIgnoreCase)) mode = "Secili"; // Açık = başlatılan bütün kariyerler
+            string mode = ConfigValues.WriteMode(Get("General.WriteMode", ConfigValues.Started));
             SetWriteMode.SelectedItem = SetWriteMode.Items.Cast<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, mode, StringComparison.OrdinalIgnoreCase))
                                         ?? SetWriteMode.Items[0];
             var selected = Get("General.ActiveCareers", "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet();
@@ -775,8 +769,8 @@ namespace DynamicAbility.App
             return new Dictionary<string, string>
             {
                 ["General.UpdateDayOfMonth"] = SetDay.Text.Trim(),
-                ["General.Impact"] = (SetImpact.SelectedItem as ComboBoxItem)?.Tag as string ?? "Standart",
-                ["General.WriteMode"] = (SetWriteMode.SelectedItem as ComboBoxItem)?.Tag as string ?? "Secili",
+                ["General.Impact"] = (SetImpact.SelectedItem as ComboBoxItem)?.Tag as string ?? ConfigValues.Standard,
+                ["General.WriteMode"] = (SetWriteMode.SelectedItem as ComboBoxItem)?.Tag as string ?? ConfigValues.Started,
                 ["General.PanelHotkey"] = SetPanelKey.Text.Trim(), ["General.Hotkey"] = SetUpdateKey.Text.Trim(),
                 ["General.AutoUpdate"] = B(SetAuto.IsChecked), ["General.LockDuringUpdate"] = B(SetLock.IsChecked), ["General.ShowToast"] = B(SetToast.IsChecked),
                 ["General.ChunkedUpdate"] = B(SetChunked.IsChecked), ["General.InGameDisplay"] = B(SetInGame.IsChecked),
@@ -789,16 +783,16 @@ namespace DynamicAbility.App
 
         private string _openCareer, _openCareerName;
 
-        private static bool WillWrite(string mode, string saveName) => mode switch
+        private static bool WillWrite(string mode, string saveName) => ConfigValues.WriteMode(mode) switch
         {
-            "Kuru" => false,
-            "Secili" or "Acik" => true,
+            ConfigValues.WatchOnly => false,
+            ConfigValues.Started => true,
             _ => (saveName ?? "").ToLowerInvariant().Contains("test"),
         };
 
-        private static string ModeName(string mode) => mode switch
+        private static string ModeName(string mode) => ConfigValues.WriteMode(mode) switch
         {
-            "Kuru" => "Dry", "Secili" or "Acik" => "all careers you started", _ => "Test: only saves with \"test\" in their name",
+            ConfigValues.WatchOnly => "watch only", ConfigValues.Started => "all careers you started", _ => "Test: only saves with \"test\" in their name",
         };
 
         private static List<string> ActiveList()
@@ -814,7 +808,7 @@ namespace DynamicAbility.App
             if (leagueKeys != null && leagueCount == 0) { ShowResult("Turn on at least one league first."); return; }
             if (leagueKeys != null && leagueCount > MaxLeaguesOn) { ShowResult($"You can follow up to {MaxLeaguesOn} leagues. Turn {leagueCount - MaxLeaguesOn} off first."); return; }
             string withLeagues = leagueKeys == null ? "" : $" with {leagueCount} leagues";
-            var mode = CfgFile.Read().TryGetValue("General.WriteMode", out var m) ? m : "Secili";
+            var mode = CfgFile.Read().TryGetValue("General.WriteMode", out var m) ? m : ConfigValues.Started;
             if (WillWrite(mode, _openCareerName) && !(_openCareerName ?? "").ToLowerInvariant().Contains("test")
                 && MessageBox.Show(this, $"FMDY will start in the \"{_openCareerName}\" career{withLeagues}, and players' ability WILL CHANGE every second month based on their form.\n\n"
                                          + "Your save is backed up automatically before the first write. Continue?",
@@ -893,7 +887,7 @@ namespace DynamicAbility.App
             BackupInfo.Text = "Backing up…";
             try
             {
-                string dir = Path.Combine(GameFolder.BackupFolder, "elle");
+                string dir = Path.Combine(GameFolder.BackupFolder, DataNames.Manual);
                 // Denetim (04.12.2026): aynı dakikadaki ikinci yedek birincinin üstüne yazıyordu -> saniyeli ad, üstüne yazma yok.
                 // FM kaydı o sırada yazıyorsa (boyut/tarih kopya sırasında değişti) yarım kopya silinir ve kullanıcı uyarılır.
                 string dest = Path.Combine(dir, $"{DateTime.Now:yyyy-MM-dd HHmmss} {Path.GetFileName(src)}");
@@ -931,7 +925,7 @@ namespace DynamicAbility.App
             if (GameFolder.Root == null || !File.Exists(GameFolder.ConfigFile))
             { SettingsResult.Text = "Open FM with mods once first: the settings file is created then, and you can change settings here afterwards."; return; }
             if (!int.TryParse(SetDay.Text.Trim(), out int day) || day < 1 || day > 28) { SettingsResult.Text = "The update day must be between 1 and 28."; SetDay.Focus(); return; }
-            string mode = (SetWriteMode.SelectedItem as ComboBoxItem)?.Tag as string ?? "Secili";
+            string mode = (SetWriteMode.SelectedItem as ComboBoxItem)?.Tag as string ?? ConfigValues.Started;
             Dictionary<string, string> current;
             try { current = CfgFile.Read(); }
             catch (Exception ex) { SettingsResult.Text = "The settings file can't be read right now (the game may be writing it); try again in a moment. " + ex.Message; return; }
@@ -955,10 +949,10 @@ namespace DynamicAbility.App
             if (!active.SequenceEqual(oldActive)) changes["General.ActiveCareers"] = string.Join(",", active);
 
             // Gerçek (adında "test" geçmeyen) bir kariyerin oyuncuları ilk kez değişecekse onay.
-            bool wasWriting = current.TryGetValue("General.WriteMode", out var oldMode) && (oldMode == "Secili" || oldMode == "Acik");
+            bool wasWriting = current.TryGetValue("General.WriteMode", out var oldMode) && ConfigValues.WriteMode(oldMode) == ConfigValues.Started;
             var newlyWritten = boxes.Where(c => c.IsChecked == true && !c.Content.ToString().ToLowerInvariant().Contains("test")
                                                 && (!wasWriting || !oldActive.Contains((string)c.Tag))).ToList();
-            if (mode == "Secili" && newlyWritten.Count > 0
+            if (mode == ConfigValues.Started && newlyWritten.Count > 0
                 && MessageBox.Show(this, "FMDY will regularly CHANGE the players in these careers:\n\n• " + string.Join("\n• ", newlyWritten.Select(c => c.Content.ToString()))
                                          + "\n\nYour save is backed up automatically before the first write (Settings > Save backups). Continue?",
                                    "FMDY — Main career", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)

@@ -49,6 +49,13 @@ namespace DynamicAbility
         /// <summary>Tanınmayan oyun sürümünde güvenli mod: otomatik/elle okuma, portal sekmesi ve profil bölümü çalışmaz.</summary>
         private bool SafeMode()
         {
+            if (Plugin.NamesMigrationFailed)
+            {
+                WriteWarning = "Some FMDY files couldn't be renamed (another program may be using them), so FMDY is paused this session to keep your "
+                               + "data safe. Restart the game.";
+                if (!_versionWarned) { _versionWarned = true; _panel.ShowSummaryToast("FMDY: " + WriteWarning, important: true); }
+                return true;
+            }
             if (!GameMemory.IsUnknownBuild(out var error)) return false;
             WarnVersion(error);
             return true;
@@ -65,7 +72,7 @@ namespace DynamicAbility
             {
                 string src = Path.Combine(SavesFolder(), rawSave + ".fm");
                 if (!File.Exists(src)) return $"kayıt dosyası bulunamadı ({src}); yedek alınamadığı için oyuna yazılmadı";
-                string dir = Path.Combine(Plugin.OutputFolder(), "kayit-yedekleri", save);
+                string dir = Path.Combine(Plugin.OutputFolder(), DataNames.SaveBackups, save);
                 Directory.CreateDirectory(dir);
                 // Yalnızca bu kayıt adının yedekleri (yeni kariyer önce önceki kaydın adını taşır; kaydedilince yeni adla yeniden yedeklenir).
                 var existing = Directory.GetFiles(dir, $"* {rawSave}.fm").OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).ToList();

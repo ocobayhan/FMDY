@@ -66,7 +66,7 @@ namespace DynamicAbility
                           .Append((p.ValueText ?? "").Replace(';', ',')).Append(';').Append(p.Rep).Append(';').Append(p.WorldRep).Append('\n');
                     }
                 }
-                var path = Path.Combine(folder, "kesif8-deger.csv");
+                var path = Path.Combine(folder, DataNames.DiscoveryValuesFile);
                 File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
                 Plugin.L.LogInfo($"Keşif (tur 8) tamam: {all} oyuncu, değeri olan {withValue}, itibarı olan {withRep}, CA'sı gelmeyen {noCa}. {path}");
             }

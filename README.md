@@ -150,7 +150,7 @@ The setting is in the app under *Settings › Form impact* and applies from the 
 
 <p align="center"><img src="docs/images/safe-by-design.png" alt="Safe by design: only where you start it, backup first, every change checked, safe after updates, going back in time, separate careers, saves stay normal, no spoilers" width="900"></p>
 
-Save backups are kept in `BepInEx\DynamicAbility\kayit-yedekleri\` and listed in the app under *Settings › Save backups*.
+Save backups are kept in `BepInEx\DynamicAbility\save-backups\` and listed in the app under *Settings › Save backups*.
 
 ## Troubleshooting
 

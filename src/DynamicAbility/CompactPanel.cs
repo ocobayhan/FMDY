@@ -14,7 +14,7 @@ namespace DynamicAbility
     /// </summary>
     internal sealed partial class Controller
     {
-        private const string AppPathFile = "uygulama-yolu.txt";
+        private const string AppPathFile = DataNames.AppPathFile;
 
         private GamePanel.CompactModel BuildCompact()
         {

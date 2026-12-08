@@ -18,6 +18,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Dosya adları ve ayar değerleri eklentiyle ortak (08.12.2026). -->
+    <Compile Include="../DynamicAbility.Core/DataNames.cs" Link="DataNames.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="logo.png" />
     <Resource Include="fmdy.ico" />
   </ItemGroup>
