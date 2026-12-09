@@ -20,6 +20,7 @@ namespace DynamicAbility
         private readonly System.Diagnostics.Stopwatch _worldClock = new System.Diagnostics.Stopwatch();
         private string _lastPeekDate, _probeCandidate, _loggedDateSource;
         private DateTime? _lastSeenDate, _nextAutoCheck;
+        private bool _sinceLoad = true; // kariyer (yeniden) yüklendi, ilk güncelleme döngüsü henüz yeni kayda dönüşü denetlemedi
 
         public Controller(Il2CppSystem.Object owner) => _owner = owner;
 
@@ -187,7 +188,7 @@ namespace DynamicAbility
             // Denetim (04.12.2026): kariyerden çıkış otomatik güncelleme kapalıyken de izlenir ve önceki kariyerin tabloları silinir
             // (yoksa portal sekmesi ve profiller yeni yüklenen kariyerde eskisinin verisini gösteriyordu).
             bool world = bindings != null && !SafeMode() && PlayerMemory.WorldLoaded() != false;
-            if (!world) { _worldClock.Reset(); LeaveCareer(); }
+            if (!world) { _worldClock.Reset(); LeaveCareer(); _sinceLoad = true; }
             else if (!_worldClock.IsRunning) _worldClock.Start();
             if (!world || _worldClock.Elapsed.TotalSeconds < 20)
             { _lastSeenDate = null; _nextAutoCheck = null; _lastPeekDate = null; _probeCandidate = null; return; }

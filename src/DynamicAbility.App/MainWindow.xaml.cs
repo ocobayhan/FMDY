@@ -41,6 +41,10 @@ namespace DynamicAbility.App
         public MainWindow()
         {
             InitializeComponent();
+            // 10.12.2026 denetim: 1080p ekranda %150 ölçekte pencere ekrana sığmıyor, başlık çubuğu ekranın üstünde kalıyordu.
+            var work = SystemParameters.WorkArea;
+            MinWidth = Math.Min(MinWidth, work.Width); MinHeight = Math.Min(MinHeight, work.Height);
+            Width = Math.Min(Width, work.Width); Height = Math.Min(Height, work.Height);
             GameFolder.Detect();
             LeaguesHost.Content = _leagues;
             ReportHost.Content = _report;

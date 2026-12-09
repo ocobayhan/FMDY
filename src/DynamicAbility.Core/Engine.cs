@@ -960,6 +960,10 @@ namespace DynamicAbility
             {
                 string name = tournament.Split('|')[0];
                 var entries = new List<(int league, PlayerSnapshot p, PlayerState st, NatRow row, int ca, int old)>();
+                // 10.12.2026 denetim: iki izlenen lig arasında kiralık oyuncu iki ligde de görünüyor, ödülü iki kez alıyordu. Oyuncu bir kez
+                // (oynadığı ligde; yalnızca ana ligdeyse orada) değerlendirilir.
+                var playing = new HashSet<uint>(leagues.SelectMany(l => l.players).Where(p => p.Uid != 0 && !p.OutsideLeague).Select(p => p.Uid));
+                var taken = new HashSet<uint>();
                 for (int i = 0; i < leagues.Count; i++)
                 {
                     var (players, state) = leagues[i];
@@ -967,6 +971,7 @@ namespace DynamicAbility
                     foreach (var p in players)
                     {
                         if (p.CA == null || !state.Players.TryGetValue(p.Key, out var st) || !st.NatSeen.TryGetValue(tournament, out var row)) continue;
+                        if (p.Uid != 0 && ((p.OutsideLeague && playing.Contains(p.Uid)) || !taken.Add(p.Uid))) continue;
                         if (row.Apps < s.NatMinApps || row.Rating < 3) continue;
                         int old = st.NatGiven.TryGetValue(tournament, out var g) ? g : 0;
                         entries.Add((i, p, st, row, p.CA.Value + st.VirtualCa - old, old)); // CA ödül öncesine göre
@@ -1153,9 +1158,13 @@ namespace DynamicAbility
                 // oyuncu tabanı aşağı çekemez (dilim 300+ oyuncudan; Süper Lig 101 -> taban 91).
                 model.FloorCa = cas[(int)Math.Floor(s.ExpectFloorQuantile * (cas.Count - 1))] - s.ExpectFloorMargin;
             }
+            // Kaleci modeli için en az kaleci: 8, küçük ligde takım sayısının 2 eksiği (en az 5). 10.12.2026 benzetim: 8–9 takımlı ligde
+            // bir kalecinin sakatlığı sayıyı 8'in altına düşürüp o güncellemede bütün kalecileri değerlendirme dışı bırakıyordu.
+            int teams = players.Where(p => !string.IsNullOrEmpty(p.Team) && !p.OutsideLeague).Select(p => p.Team).Distinct().Count();
+            int gkMin = Math.Clamp(teams - 2, 5, Math.Max(5, s.GkGroupMinPlayers));
             foreach (var g in sample.GroupBy(x => x.g))
             {
-                if (g.Key == PosGroup.Unknown || g.Count() < (g.Key == PosGroup.GK ? s.GkGroupMinPlayers : s.GroupMinPlayers)) continue;
+                if (g.Key == PosGroup.Unknown || g.Count() < (g.Key == PosGroup.GK ? gkMin : s.GroupMinPlayers)) continue;
                 model.Groups[g.Key] = (g.Average(x => x.rating), g.Average(x => x.ca), g.Count());
             }
 
@@ -1186,7 +1195,9 @@ namespace DynamicAbility
             var forget = new List<string>();
             foreach (var (key, st) in state.Players)
             {
-                string seen = st.LastSeen ?? st.History.FirstOrDefault()?.Date;
+                // Yalnızca LastSeen (görüldüğü her okumada yazılır). Eski kayıtlarda yok: bugünden sayılmaya başlar (10.12.2026 denetim:
+                // geçmiş tarihi yedek sayılınca sürümden sonraki ilk devirde uzun süredir oynamayan kadro oyuncusu siliniyordu).
+                string seen = st.LastSeen;
                 if (seen == null || !DateTime.TryParseExact(seen, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var seenDate))
                 { st.LastSeen ??= date.ToString(DateFormat, CultureInfo.InvariantCulture); continue; }
                 if ((date - seenDate).TotalDays < s.ForgetAfterDays) continue;

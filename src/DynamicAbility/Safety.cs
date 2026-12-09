@@ -69,6 +69,28 @@ namespace DynamicAbility
         /// Belgeler\Sports Interactive\Football Manager 27\games\&lt;kayıt&gt;.fm -> DynamicAbility\kayit-yedekleri\&lt;önek&gt;\.
         /// Yedek alınamadıysa hata metni (asıl kariyer modlarında yazma yapılmaz), alındıysa ya da gerekmiyorsa null.
         /// </summary>
+        /// <summary>
+        /// 10.12.2026 denetim: yeni kariyer kaydedilmeden önce oyun önceki kaydın adını taşır; yedek o (başka kariyerin) dosyası
+        /// oluyordu ve yeni kariyere yedeksiz yazılıyordu. Aynı kayıt adı başka bir kariyerde kayıtlıysa ve kayıt dosyası bu kariyer
+        /// ilk görüldüğünden beri hiç yazılmadıysa kariyer kaydedilmemiştir.
+        /// </summary>
+        private static bool UnsavedNewCareer(string save, string rawSave, string src)
+        {
+            try
+            {
+                string map = Path.Combine(Plugin.OutputFolder(), DataNames.CareersFile);
+                if (!File.Exists(map)) return false;
+                var entries = File.ReadAllLines(map).Select(l => l.Split(';')).Where(f => f.Length >= 4).ToList();
+                var mine = entries.FirstOrDefault(f => f[1] == save);
+                if (mine == null || mine.Length < 6) return false; // eski kayıt: ilk görülme zamanı bilinmiyor
+                if (!entries.Any(f => f[1] != save && f[3] == rawSave)) return false;
+                if (!DateTime.TryParseExact(mine[5], "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var firstSeen)) return false;
+                return File.GetLastWriteTimeUtc(src) < firstSeen;
+            }
+            catch (Exception) { return false; }
+        }
+
         private string EnsureBackup(string save, string rawSave, DateTime date)
         {
             try
@@ -78,6 +100,8 @@ namespace DynamicAbility
                 if (!File.Exists(src) && Directory.Exists(SavesFolder()))
                     try { src = new DirectoryInfo(SavesFolder()).EnumerateFiles(rawSave + ".fm", SearchOption.AllDirectories).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? src; } catch (Exception) { } // aynı ad birden çok yerde: en son kaydedilen
                 if (!File.Exists(src)) return $"kayıt dosyası bulunamadı ({src}); yedek alınamadığı için oyuna yazılmadı";
+                if (UnsavedNewCareer(save, rawSave, src))
+                    return $"bu yeni kariyer henüz kaydedilmemiş (oyun önceki kaydın adını, \"{rawSave}\", gösteriyor); yedek alınamadığı için oyuna yazılmadı. Kariyeri bir kez kaydet";
                 string dir = Path.Combine(Plugin.OutputFolder(), DataNames.SaveBackups, save);
                 Directory.CreateDirectory(dir);
                 // Yalnızca bu kayıt adının yedekleri (yeni kariyer önce önceki kaydın adını taşır; kaydedilince yeni adla yeniden yedeklenir).

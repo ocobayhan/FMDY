@@ -43,6 +43,73 @@ namespace DynamicAbility
             }
         }
 
+        private static readonly Dictionary<string, (DateTime stamp, long size, SaveState meta)> MetaCache = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Durum dosyasının yalnızca lig bilgileri (oyuncular boş): son okuma/güncelleme, sezon, işaretler. 10.12.2026 denetim: bir
+        /// kontrolde aynı 6–8 MB dosyalar ana iş parçacığında ~100 kez baştan okunuyordu, çoğu yalnızca bir tarih için. Oyuncu listesi
+        /// ayrıştırılmadan atlanır; dosya değişmedikçe (yazma zamanı ve boyutu) sonuç önbellekten gelir. Her çağrıya yeni kopya
+        /// döner (değiştirilse de önbellek bozulmaz). Okunamazsa ya da bozuksa LoadState'e düşer (kurtarma aynen çalışır).
+        /// </summary>
+        public static SaveState LoadMeta(string path)
+        {
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var fi = new FileInfo(path);
+                (DateTime stamp, long size, SaveState meta) hit;
+                lock (MetaCache)
+                    if (MetaCache.TryGetValue(path, out hit) && hit.stamp == fi.LastWriteTimeUtc && hit.size == fi.Length) return Copy(hit.meta);
+                byte[] bytes;
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    bytes = new byte[fs.Length];
+                    int read = 0;
+                    while (read < bytes.Length) { int n = fs.Read(bytes, read, bytes.Length - read); if (n <= 0) break; read += n; }
+                    if (read != bytes.Length) return LoadState(path);
+                }
+                var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
+                long start = -1, end = -1;
+                if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return LoadState(path);
+                while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    bool players = reader.ValueTextEquals("Players");
+                    reader.Read();
+                    if (players) start = reader.TokenStartIndex;
+                    reader.Skip();
+                    if (players) end = reader.BytesConsumed;
+                }
+                SaveState meta;
+                if (start >= 0 && end > start)
+                {
+                    var trimmed = new byte[bytes.Length - (end - start) + 2];
+                    Array.Copy(bytes, 0, trimmed, 0, start);
+                    trimmed[start] = (byte)'{'; trimmed[start + 1] = (byte)'}';
+                    Array.Copy(bytes, end, trimmed, start + 2, bytes.Length - end);
+                    meta = JsonSerializer.Deserialize<SaveState>(trimmed);
+                }
+                else meta = JsonSerializer.Deserialize<SaveState>(bytes);
+                if (meta == null) return LoadState(path);
+                meta.Players = new Dictionary<string, PlayerState>();
+                lock (MetaCache) MetaCache[path] = (fi.LastWriteTimeUtc, fi.Length, meta);
+                return Copy(meta);
+            }
+            catch (Exception e) when (e is JsonException || e is NotSupportedException || e is ArgumentException || e is InvalidOperationException
+                                      || e is IOException || e is UnauthorizedAccessException)
+            {
+                return LoadState(path); // kilitli/bozuk: asıl okuma (yeniden deneme, bozuk dosya kurtarma) aynen
+            }
+        }
+
+        private static SaveState Copy(SaveState m)
+        {
+            var c = (SaveState)typeof(SaveState).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(m, null);
+            c.Players = new Dictionary<string, PlayerState>();
+            c.NatAwarded = new List<string>(m.NatAwarded ?? new List<string>());
+            c.NatReportOnly = new List<string>(m.NatReportOnly ?? new List<string>());
+            return c;
+        }
+
         private static SaveState RecoverState(string path, string error)
         {
             string folder = Path.GetDirectoryName(path), name = Path.GetFileName(path);

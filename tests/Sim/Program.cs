@@ -1013,6 +1013,33 @@ Console.WriteLine("Uzun kariyer / küçük lig (10.12.2026):");
           "sezon devrinde 2 yıldır görülmeyen oyuncu silinir; bekleyen değişikliği olan, yakında görülen ve ligdeki kalır");
 }
 
+Console.WriteLine("Üçüncü tarama (10.12.2026):");
+{
+    string dir = Path.Combine(Path.GetTempPath(), "fmdy-sim-meta"); Directory.CreateDirectory(dir);
+    string f = Path.Combine(dir, "state-x-y.json");
+    var full = new SaveState { Season = "2027/28", LastRead = "2027-10-12", LastUpdate = "2027-10-12", NotDetailedYear = 2026, NoTableCount = 1 };
+    full.NatAwarded.Add("Dünya Kupası|2026");
+    for (int i = 0; i < 50; i++) full.Players[$"P{i}|1990-01-01"] = new PlayerState { Name = $"P{i}", Uid = (uint)(i + 1), VirtualCa = i % 3 };
+    Output.SaveState(f, full);
+    var meta = Output.LoadMeta(f); var meta2 = Output.LoadMeta(f); meta2.LastRead = "changed";
+    var meta3 = Output.LoadMeta(f);
+    Check(meta.Season == "2027/28" && meta.LastRead == "2027-10-12" && meta.NotDetailedYear == 2026 && meta.NoTableCount == 1 && meta.Players.Count == 0
+          && meta.NatAwarded.Contains("Dünya Kupası|2026") && meta3.LastRead == "2027-10-12" && Output.LoadState(f).Players.Count == 50,
+          "hafif durum okuması: lig bilgileri aynı, oyuncular atlanır, önbellek kopyası değiştirilse de bozulmaz");
+    File.WriteAllText(f, "{ bozuk");
+    bool corruptOk; try { Output.LoadMeta(f); corruptOk = true; } catch (Exception) { corruptOk = false; }
+    Check(corruptOk, "bozuk dosyada hafif okuma asıl okumaya (kurtarma) düşer, hata fırlatmaz");
+    try { Directory.Delete(dir, true); } catch (Exception) { }
+
+    Check(Snapshots.CupTier("AFC Champions League Two") == "EL" && Snapshots.CupTier("AFC Champions League Elite") == "CL" && Snapshots.CupTier("Recopa Sudamericana") == null
+          && Snapshots.CupTier("Copa Libertadores Sub-20") == null && Snapshots.CupTier("UEFA Liga de Campeones") == "CL" && Snapshots.CupTier("UEFA Ligue Europa Conférence") == "KL"
+          && Snapshots.CupTier("UEFA Europa League") == "EL" && Snapshots.CupTier("CONCACAF Champions Cup") == "CL" && Snapshots.CupTier("UEFA Süper Kupa") == null,
+          "kıta kupası düzeyleri: ikinci düzey Asya kupası EL, Recopa ve gençler yok, başka dillerde de tanınır");
+    Check(Snapshots.IsNationalTournament("EURO 2028") && Snapshots.IsNationalTournament("FIFA World Cup 2030") && Snapshots.IsNationalTournament("Dünya Kupası")
+          && !Snapshots.IsNationalTournament("Dünya Kupası Elemeleri") && !Snapshots.IsNationalTournament("World Cup Qualifying") && Snapshots.IsNationalTournament("Eurocopa"),
+          "milli turnuva adları: yıllı ad tanınır, elemeler tanınmaz");
+}
+
 Console.WriteLine(failures == 0 ? "TÜM KONTROLLER GEÇTİ" : $"{failures} KONTROL BAŞARISIZ");
 return failures;
 

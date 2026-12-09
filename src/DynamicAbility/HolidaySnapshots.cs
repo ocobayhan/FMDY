@@ -59,7 +59,7 @@ namespace DynamicAbility
                 {
                     // Güncelleme döngüsüyle aynı ligler: ayrıntılı oynatılmadığı görülmüş lig (bu ya da önceki sezon) listede yer tutmaz.
                     string hFolder = Plugin.OutputFolder(), hSave = _holidaySave;
-                    _holidayLeagues = Choose(r, CurrentCareer ?? hSave, l => (Output.LoadState(System.IO.Path.Combine(hFolder, $"{DataNames.State}-{hSave}-{l.Slug}.json"))?.NotDetailedYear ?? 0) > 0);
+                    _holidayLeagues = Choose(r, CurrentCareer ?? hSave, l => (Output.LoadMeta(System.IO.Path.Combine(hFolder, $"{DataNames.State}-{hSave}-{l.Slug}.json"))?.NotDetailedYear ?? 0) > 0);
                     Plugin.L.LogInfo($"Tatil fotoğrafları: {_holidayLeagues.Count} lig izlenecek.");
                 }));
                 return;

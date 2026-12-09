@@ -19,7 +19,7 @@ namespace DynamicAbility
         private GamePanel.CompactModel BuildCompact()
         {
             var m = new GamePanel.CompactModel();
-            string career = CurrentCareerName ?? "No career loaded";
+            string career = CurrentCareerName ?? (_worldClock.IsRunning ? "Recognising the career… (leave the game idle for about 30 seconds)" : "No career loaded");
             if (CurrentCareerName != null) career += CareerActive == true ? "  (FMDY on in this career)" : "  (FMDY not started in this career)";
             m.Lines.Add(("Career", career));
             m.Lines.Add(("Game date", _lastSeenDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "-"));
@@ -63,7 +63,7 @@ namespace DynamicAbility
                                                  o.On, o.Own, o.NotPlayed && !o.Own, o.Own ? (Action)null : () => ToggleLeague(o.Key))).ToList();
                 m.LeaguesHint = notStarted
                     ? $"Choose up to {MaxLeaguesOn} leagues for FMDY to follow in this career ({options.Count(o => o.On)}/{MaxLeaguesOn} on). Only turn on leagues that are added as playable in your save. You can change this later."
-                    : $"{options.Count(o => o.On)}/{MaxLeaguesOn} leagues on. Changes apply from the next update. A league you turn on is read first; its players change from the update after.";
+                    : $"{options.Count(o => o.On)}/{MaxLeaguesOn} leagues on. Changes apply from the next update. A league you turn on is read at the next update; if its season is already under way, players can move by at most 1 at that first update.";
             }
 
             // Kutu açık kalır: sonuç (ör. "the game is busy") kutunun içinde görünür; kilitli güncelleme başlarsa kutu kendiliğinden kapanır.
@@ -81,7 +81,7 @@ namespace DynamicAbility
                     {
                         _startAskedAt = DateTime.Now;
                         _panel.ShowMessage($"FMDY will start in \"{CurrentCareerName}\" with {on} leagues: players' ability will change every second month based on their form. "
-                                           + "Your save is backed up before the first write. Click again within 10 seconds to start.");
+                                           + "If the season is already under way, the first update can already move players by up to 1. Your save is backed up before the first write. Click again within 10 seconds to start.");
                         return;
                     }
                     _startAskedAt = DateTime.MinValue;

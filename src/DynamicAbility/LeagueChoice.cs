@@ -160,7 +160,7 @@ namespace DynamicAbility
                 string folder = Plugin.OutputFolder();
                 LeagueOptions = list.Select(l =>
                 {
-                    var st = Output.LoadState(Path.Combine(folder, $"{DataNames.State}-{save}-{l.Slug}.json"));
+                    var st = Output.LoadMeta(Path.Combine(folder, $"{DataNames.State}-{save}-{l.Slug}.json"));
                     return new LeagueOption
                     {
                         Key = l.Key, Name = l.Name, Nation = l.Nation,

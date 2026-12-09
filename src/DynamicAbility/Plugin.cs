@@ -128,7 +128,7 @@ namespace DynamicAbility
                 "Form impact: 'Standard' (default, tested the longest) or 'Stronger' (great and poor seasons leave a bigger mark; league and age "
                 + "averages stay the same). Applies from the next update.");
             HolidaySnapshots = Config.Bind("General", "HolidaySnapshots", true,
-                "While on holiday, read player stats in the background every 18 days (holiday-*.json, read only). They are applied when you return.");
+                "No longer used (holiday is handled by the update when you return). Kept so older settings files still load.");
             WriteTestAmount = Config.Bind("Developer", "WriteTestAmount", 10,
                 "Developer write test amount.");
         }

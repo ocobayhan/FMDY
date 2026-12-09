@@ -34,6 +34,13 @@ namespace DynamicAbility
             try { nodes = DumpBindings(sb, privateRoot); }
             catch (Exception e) { sb.AppendLine("!! bağlama ağacı okunamadı: " + e); }
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
+            // 10.12.2026 denetim (disk): dökümler hiç silinmiyordu (44 dosya, 26 MB). En yeni 5 kalır.
+            try
+            {
+                foreach (var old in Directory.GetFiles(folder, $"{DataNames.UiDump}-*.txt").OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(5))
+                    File.Delete(old);
+            }
+            catch (Exception) { }
             Plugin.L.LogInfo($"Arayüz dökümü: {elements} görsel öğe, {nodes} bağlama düğümü. {path}");
             return path;
         }

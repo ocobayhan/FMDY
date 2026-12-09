@@ -175,21 +175,45 @@ namespace DynamicAbility
             return result;
         }
 
-        /// <summary>Milli turnuvalar (oyundaki Türkçe adlarıyla, birebir): elemeler ("… El.", "… Elemeleri") ve play-off hariç.</summary>
-        public static readonly HashSet<string> NationalTournaments = new HashSet<string>(StringComparer.Ordinal)
+        /// <summary>Milli turnuvalar (oyundaki adlarıyla, birebir): elemeler ("… El.", "… Elemeleri") ve play-off hariç.</summary>
+        public static readonly HashSet<string> NationalTournaments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "Dünya Kupası", "Avrupa Şampiyonası", "Kupa Amerika", "Copa América",
                 // Denetim (05.12.2026): İngilizce oyunda milli turnuva ödülü hiç verilmiyordu (doğrulanmadı: oyundaki tam adlar).
-                "World Cup", "FIFA World Cup", "European Championship", "UEFA European Championship", "EURO", "Copa America",
+                "World Cup", "FIFA World Cup", "European Championship", "UEFA European Championship", "EURO", "UEFA EURO", "Copa America",
+                // 10.12.2026 denetim: başka oyun dillerinde hiç verilmiyordu (doğrulanmadı; tam ad eşleşmesi, elemeler eşleşmez).
+                "Weltmeisterschaft", "FIFA-Weltmeisterschaft", "Europameisterschaft", "Copa Mundial", "Copa Mundial de la FIFA", "Copa del Mundo",
+                "Eurocopa", "Coupe du Monde", "Coupe du Monde de la FIFA", "Championnat d'Europe", "Copa do Mundo", "Copa do Mundo FIFA",
+                "Campeonato Europeu", "Coppa del Mondo", "Campionato Europeo", "Campionato Europeo UEFA", "Mistrzostwa Świata", "Mistrzostwa Europy",
             };
 
-        /// <summary>Turnuva adından Avrupa kupası düzeyi: CL / EL / KL (Süper Kupa, Kıtalararası vb. null).</summary>
+        /// <summary>Milli turnuva mı: ad birebir, ya da sonundaki yıl atılınca ("EURO 2028", "FIFA World Cup 2030").</summary>
+        public static bool IsNationalTournament(string comp)
+        {
+            if (string.IsNullOrWhiteSpace(comp)) return false;
+            if (NationalTournaments.Contains(comp.Trim())) return true;
+            var m = System.Text.RegularExpressions.Regex.Match(comp.Trim(), @"^(.*?)\s*(19|20)\d{2}$");
+            return m.Success && NationalTournaments.Contains(m.Groups[1].Value.Trim());
+        }
+
+        /// <summary>Turnuva adından kıta kupası düzeyi: CL / EL / KL (Süper Kupa, Kıtalararası, gençler vb. null).</summary>
         public static string CupTier(string name)
         {
-            if (string.IsNullOrEmpty(name) || name.Contains("Super Cup") || name.Contains("Süper Kupa")) return null;
-            if (name.Contains("Champions League") || name.Contains("Şampiyonlar Ligi") || name.Contains("Libertadores")) return "CL";
-            if (name.Contains("Europa League") || name.Contains("Avrupa Ligi") || name.Contains("Sudamericana")) return "EL";
-            if (name.Contains("Conference League") || name.Contains("Konferans Ligi")) return "KL";
+            if (string.IsNullOrEmpty(name)) return null;
+            // 10.12.2026 denetim: iki takımlı kupalar (Recopa) ve gençler turnuvaları düzey sayılıyor, Libertadores şampiyonunu EL'e indiriyordu.
+            foreach (var x in new[] { "Super Cup", "Süper Kupa", "Supercup", "Supercopa", "Supercoppa", "Supercoupe", "Recopa", "Intercontinental",
+                                      "Club World Cup", "Kulüpler Dünya Kupası", "Sub-20", "Sub 20", "U20", "U-20", "U19", "U-19", "Youth", "Gençler" })
+                if (name.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            // İkinci düzey Asya kupası ("AFC Champions League Two") ve Afrika Konfederasyon Kupası EL düzeyi.
+            if (name.IndexOf("Champions League Two", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Champions League 2", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("Confederation Cup", StringComparison.OrdinalIgnoreCase) >= 0) return "EL";
+            foreach (var x in new[] { "Conference League", "Konferans Ligi", "Conference-League", "Conférence", "Conferencia", "Conferência" })
+                if (name.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) return "KL";
+            foreach (var x in new[] { "Champions League", "Şampiyonlar Ligi", "Champions-League", "Liga de Campeones", "Ligue des Champions", "Liga dos Campeões",
+                                      "Champions Cup", "Libertadores" })
+                if (name.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) return "CL";
+            foreach (var x in new[] { "Europa League", "Avrupa Ligi", "Europa-League", "Liga Europa", "Ligue Europa", "Sudamericana" })
+                if (name.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) return "EL";
             return null;
         }
 
@@ -356,7 +380,7 @@ namespace DynamicAbility
             foreach (var row in p.Items("Comps"))
             {
                 string comp = Text(row.Get("Competition.Name"));
-                if (comp == null || !NationalTournaments.Contains(comp)) continue;
+                if (comp == null || !IsNationalTournament(comp)) continue;
                 int natApps = Int(row, "Appearances") ?? 0;
                 if (natApps <= 0) continue;
                 snap.National.Add(new NatRow { Name = comp, Apps = natApps, Rating = Number(row, "AverageRating") ?? 0 });
