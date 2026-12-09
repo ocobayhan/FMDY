@@ -52,6 +52,14 @@ namespace DynamicAbility
                     if (st0.TrialNet < 0 && st0.SeasonNet >= 0) st0.TrialNet = 0;
                 if (commit) work.PaCutVersion = 1;
             }
+            // İki yönlü genç PA'sına geçiş (10.12.2026): geçmişte net artıda olan gence ilk güncellemede birden PA verilmez; o artış zaten
+            // verilmiş sayılır (tavanda kazanılmış PA iki kez de sayılmaz). Bundan sonraki artışlar PA'yı yükseltir.
+            if (work.PaCutVersion < 2 && s.YoungPaTwoWay)
+            {
+                foreach (var st0 in work.Players.Values)
+                    if (st0.TrialNet > 0 && st0.PaCut == 0) st0.PaCut = -st0.TrialNet;
+                if (commit) work.PaCutVersion = 2;
+            }
 
             var rolloverPa = new Dictionary<string, int>();
             if (work.Season != null && work.Season != season)
@@ -257,7 +265,11 @@ namespace DynamicAbility
                 if (!cut && st.PaCut == 0) continue;
                 // Yaş sınırını aşan (25+) için TrialNet artık değişmez: gençken birikmiş gerçek düşüş kadar kesinti kalır, onarımla
                 // sıfırlanmışsa geri verilir (2027/28 incelemesi: Nico Williams vb. 25'e basınca hatalı kesinti donup kalmıştı).
-                int desired = s.PaCutMode == 0 ? 0 : (cut || !young) ? Math.Max(0, -st.TrialNet) : st.PaCut;
+                // İki yönlü (10.12.2026, 12 sezonluk benzetim: gençlerin PA'sı yalnızca iniyordu, 18 yaşında başlayıp 22'yi geçenlerde
+                // ortalama −1,6; rastgele formda bile −1,2): FMDY'nin net artışı da PA'yı o kadar yükseltir, gencin tavana uzaklığı FMDY
+                // yüzünden değişmez. Eski kural (YoungPaTwoWay false): yalnızca net düşüş kadar kesinti.
+                int target = s.YoungPaTwoWay ? -st.TrialNet : Math.Max(0, -st.TrialNet);
+                int desired = s.PaCutMode == 0 ? 0 : (cut || !young) ? target : st.PaCut;
                 int adj = st.PaCut - desired; // + geri verir, − keser
                 int ca = pr.Ca.Value + pr.DeltaCa, pa = pr.Pa.Value + pr.DeltaPa;
                 if (adj < 0) adj = -Math.Min(-adj, Math.Max(0, pa - ca));
@@ -563,6 +575,7 @@ namespace DynamicAbility
                         int undo = Math.Min(-fix, st.SeasonPaRaised);
                         if (undo == 0) continue; // tavanda kazanılmış PA yok: oyun geri büyütür, düşüş PA değerlendirmesine kalır
                         fix = -undo; paFix = -undo; st.SeasonPaRaised -= undo;
+                        if (TwoWayYoung(p, st, s)) st.PaCut += undo; // birlikte geri alınan PA (3c iki kez kesmesin)
                     }
                     fix = Math.Max(fix, 1 - ca);
                 }
@@ -665,6 +678,10 @@ namespace DynamicAbility
 
         /// <summary>Kupanın ortak (Avrupa − lig) puan farkı: kolay kupada beklenti yükselir.</summary>
         /// <summary>Tavan denemesinde grup: anahtarın sabit (çalıştırmadan bağımsız) özeti çiftse tavanı da inen grup.</summary>
+        /// <summary>Genç PA'sı FMDY'nin net değişimini iki yönde izliyor mu (3c).</summary>
+        private static bool TwoWayYoung(PlayerSnapshot p, PlayerState st, Settings s) =>
+            s.YoungPaTwoWay && s.PaCutMode != 0 && p.Age <= s.PaDropMaxAge && !p.OutsideLeague && (s.PaCutMode == 2 || st.TrialGroup == 1);
+
         internal static bool PaCutGroup(string key)
         {
             uint h = 2166136261;
@@ -882,6 +899,7 @@ namespace DynamicAbility
                     {
                         pr.DeltaPa += 1;
                         st.SeasonPaRaised++;
+                        if (TwoWayYoung(p, st, s)) st.PaCut -= 1; // iki yönlü genç PA'sında bu artış zaten sayıldı (aşağıdaki 3c iki kez vermesin)
                         if (!pr.Reason?.Contains("PA da yükseldi") ?? true) pr.Reason = Join(pr.Reason, "tavanında iyi oynuyor: PA da yükseldi");
                     }
                     else

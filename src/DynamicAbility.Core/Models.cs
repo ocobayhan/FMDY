@@ -279,6 +279,7 @@ namespace DynamicAbility
         // Deneme sonucu (yeni 2aytest 2026/27, 193 deneme / 192 kontrol): düşüşten sonra dönem başına oyun gelişimi +0,69 / +0,93
         // (düşmeyen genç ~+0,4..0,7): geri doldurmanın kabaca yarısını önlüyor -> kullanıcı: "evet, herkese aç" (03.12.2026).
         public int PaCutMode = 2;             // genç düşüşünde tavan: 0 kapalı (kesilen geri verilir), 1 deneme (yarısı), 2 herkes
+        public bool YoungPaTwoWay = true;     // genç PA'sı FMDY'nin net CA değişimini iki yönde izler (10.12.2026); false = yalnızca düşüşte keser
         public int BadSeasonNet = -3;         // sezon net CA bu ve altıysa "kötü sezon"
         public double DefaultSlope = 0.010;   // CA başına beklenen puan artışı (yedek değer)
         public int ModelMinApps = 5, ModelMinMinutes = 270, ModelMinPlayers = 30, GroupMinPlayers = 12;
