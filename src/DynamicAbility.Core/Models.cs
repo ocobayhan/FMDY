@@ -285,6 +285,7 @@ namespace DynamicAbility
         public int ForgetAfterDays = 730; // bu kadar gün hiçbir okumada görülmeyen (bekleyen değişikliği olmayan) oyuncu durumdan silinir
         public int ModelMinSample = 20, GkGroupMinPlayers = 8; // beklenti için en az örnek; kaleci modeli için en az kaleci
         public bool TeamModel = true;  // beklentide takım gücü (takım içi + takımlar arası eğim; 10.12.2026). false = eski tek eğim
+        public bool ModelWithoutOwnChanges = true; // lig modeli FMDY'nin kendi (son 24 ay) değişimleri çıkarılmış CA ile kurulur (yıldız sapması, 10.12.2026)
         public int TeamMinPlayers = 5, TeamModelMinTeams = 8; // takım gücü için takımın en az düzenli oyuncusu (azsa o takımda tek eğim)
         public double ExpectFloorQuantile = 0.05; // beklenti tabanı: model örneğinin (düzenli oyuncular) CA'sının bu dilimi ...
         public double ExpectFloorMargin = 10;     // ... eksi bu kadar CA

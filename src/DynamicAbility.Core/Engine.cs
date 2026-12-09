@@ -1137,7 +1137,11 @@ namespace DynamicAbility
                 int allApps = Math.Max(p.Apps, p.ClubApps); // dakika kulübün bütün maçları için
                 if (p.Minutes / (double)allApps < s.ModelMinutesPerApp) continue; // çoğunlukla yedek: puanı lig ortalamasını bozmasın
                 int virt = state.Players.TryGetValue(p.Key, out var st) ? st.VirtualCa : 0;
-                sample.Add((p.Group, p.Rating, p.CA.Value + virt));
+                // Yıldız sapması (10.12.2026, 12 sezonluk benzetim): FMDY iyi oynayanın CA'sını artırdığı için CA ile puan arasındaki ilişki
+                // zamanla FMDY'nin kendi kararlarıyla şişiyordu (eğim 0,0060 -> 0,0098): ligin en üstündekiler iyi oynasalar da sezonda −0,5
+                // alıyordu. Model, FMDY'nin son 24 aydaki değişimleri çıkarılmış CA ile kurulur (beklenti yine oyuncunun bugünkü CA'sıyla).
+                int own = s.ModelWithoutOwnChanges && st != null ? st.History.Sum(h => h.Delta) : 0;
+                sample.Add((p.Group, p.Rating, p.CA.Value + virt - own));
                 teamOf.Add(p.Team);
                 shortSum += MinuteShortfall(p.Minutes, allApps, s);
             }
