@@ -211,7 +211,7 @@ namespace DynamicAbility
                 TrackAttributes(folder, save, raw.Get("CurrentGameDate"), tracked, teamRoles, players, found, Say);
 
                 Say("Yeni bir yazma denemesi için bu dosyayı sil: " + statePath);
-                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now.IsoTime()}{Environment.NewLine}{report}", new UTF8Encoding(true));
                 return;
             }
 
@@ -229,14 +229,14 @@ namespace DynamicAbility
                 catch (Exception e) { Say($"{p.name}: yazma başarısız: {e.Message}", true); break; }
                 File.WriteAllText(statePath,
                     $"oyuncu={p.name}{Environment.NewLine}uid={p.uid}{Environment.NewLine}once={p.ca}{Environment.NewLine}sonra={p.ca + 1}{Environment.NewLine}"
-                    + $"pa_bellek={memPa}{Environment.NewLine}tarih={DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}", new UTF8Encoding(true));
+                    + $"pa_bellek={memPa}{Environment.NewLine}tarih={DateTime.Now.IsoTime()}{Environment.NewLine}", new UTF8Encoding(true));
                 Say($"YAZILDI: {p.name} (UID {p.uid}) CA {p.ca} -> {p.ca + 1} (bellekte geri okundu). PA {p.pa} değişmedi.");
                 Say("Şimdi oyunda bu oyuncunun profilini aç ve CA/yıldızlarına bak; sonra kaydet, kariyeri yeniden yükle ve tekrar Ctrl+F7'ye bas.");
-                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+                File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now.IsoTime()}{Environment.NewLine}{report}", new UTF8Encoding(true));
                 return;
             }
             Say("Uygun oyuncu bulunamadı (bellek ile ekran CA'sı eşleşen ve PA'sının altında olan yok); hiçbir şey yazılmadı.", true);
-            File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{report}", new UTF8Encoding(true));
+            File.AppendAllText(Path.Combine(folder, DataNames.WriteTestReportFile), $"--- {DateTime.Now.IsoTime()}{Environment.NewLine}{report}", new UTF8Encoding(true));
         }
 
         /// <summary>
@@ -273,7 +273,7 @@ namespace DynamicAbility
                 var attrs = PlayerMemory.ReadAttributesRaw(address);
                 string role = roles.TryGetValue(id, out var r) ? r : "?";
 
-                var row = new StringBuilder($"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{date:yyyy-MM-dd};{name};{id};{role};{ca};{pa}");
+                var row = new StringBuilder($"{DateTime.Now.IsoTime()};{date.Iso()};{name};{id};{role};{ca};{pa}");
                 foreach (var v in attrs) row.Append(';').Append(v);
                 File.AppendAllText(path, row + Environment.NewLine, new UTF8Encoding(true));
 

@@ -35,7 +35,7 @@ namespace DynamicAbility.App
                 {
                     string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FMDY");
                     Directory.CreateDirectory(dir);
-                    File.AppendAllText(Path.Combine(dir, DataNames.AppErrorsFile), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex.Exception}\n\n");
+                    File.AppendAllText(Path.Combine(dir, DataNames.AppErrorsFile), $"{DateTime.Now.IsoTime()} {ex.Exception}\n\n");
                 }
                 catch (Exception) { }
                 if ((DateTime.Now - _lastErrorShown).TotalSeconds < 10) return;
@@ -43,10 +43,9 @@ namespace DynamicAbility.App
                 MessageBox.Show("Something unexpected went wrong; the app keeps running. If it happens again, close the app and open it again.\n\n" + ex.Exception.Message,
                                 "FMDY", MessageBoxButton.OK, MessageBoxImage.Warning);
             };
-            // 08.12.2026: dosya adları İngilizce. Uygulamanın ayar klasörü taşınır; FM kapalıysa veri klasörü de (FM açıksa eklenti taşır).
+            // 08.12.2026: dosya adları İngilizce. Uygulama yalnızca kendi ayar klasörünü taşır. Veri klasörünü eklenti taşır (10.12.2026
+            // denetim: yeni uygulama eski eklentiyle çalışırsa adları değiştirip eski eklentiyi kör bırakıyordu).
             DataNames.MigrateAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
-            try { GameFolder.Detect(); if (GameFolder.Root != null && !GameFolder.FmRunning()) DataNames.Migrate(GameFolder.DataFolder); }
-            catch (Exception) { }
             new MainWindow().Show(); // App.xaml'da StartupUri yok: --render sırasında ana pencere açılmasın
         }
 

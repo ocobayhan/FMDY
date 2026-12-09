@@ -15,7 +15,7 @@ namespace DynamicAbility.Loader
     /// yüklenir (dosya kilitlenmez); dosya değişince, eklenti boştayken (okuma/yazma yokken) eski kod kapatılır, yenisi
     /// başlatılır. Yeni dosya yüklenemezse eski kod çalışmaya devam eder.
     /// </summary>
-    [BepInPlugin(Guid, "Dynamic Ability", "1.0.0")]
+    [BepInPlugin(Guid, "Dynamic Ability", "0.9.0")]
     public class LoaderPlugin : BasePlugin
     {
         public const string Guid = "local.dynamicability.fm27"; // eskisiyle aynı: config dosyası değişmez

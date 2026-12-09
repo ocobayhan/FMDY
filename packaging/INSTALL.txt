@@ -31,8 +31,11 @@ INSTALL (drag and drop)
        .doorstop_version
 4. Start FM. The FIRST start with mods takes 2-5 minutes on the loading screen
    while BepInEx prepares itself. This is normal; don't close the game. Later starts are normal speed.
+   This first start needs an internet connection (BepInEx downloads a few Unity files once).
 5. Load your career and press Ctrl+F9. Choose "Start in this career", pick the leagues to follow
    (up to 15) and confirm. Your save is backed up before anything is changed.
+   FMDY backs up the save file from Documents\Sports Interactive\Football Manager 27\games, so save your
+   career there at least once (a cloud-only save can't be backed up, and then FMDY changes nothing).
 6. Keep playing. Players are updated every second month (Aug, Oct, Dec, Feb, Apr, Jun).
 
 That's it. You never have to open anything outside the game.
@@ -75,6 +78,8 @@ Antivirus deletes or quarantines winhttp.dll
 
 The first start takes very long
   - Up to 5 minutes once, after installing and after every FM update. Wait for the main menu.
+  - It needs an internet connection that time. If it never gets past the loading screen, check that
+    your firewall or antivirus isn't blocking FM, then start it again.
 
 "FMDY is paused: unsupported FM version"
   - FM received an update. FMDY stops itself so it can't harm the game. Your career plays normally without FMDY;
@@ -104,7 +109,7 @@ UNINSTALL
 
 CREDITS AND LICENCES
 --------------------
-- Reading game data and the in-game panel are adapted from Season Review (fk4pl, MIT licence) - THIRD-PARTY-SeasonReview-LICENSE.txt
+- Reading game data and the in-game panel are adapted from Season Review (fk4pl, MIT licence) - FMDY-THIRD-PARTY-SeasonReview-LICENSE.txt
 - Writing player data is based on "True v1 : In-game Live Editor" (Eishilive, GPL-3.0) and FMLibreEditor (tozmoz and contributors, GPL-3.0).
-- FMDY is licensed under GPL-3.0 - LICENSE-GPL-3.0.txt
-- BepInEx (https://github.com/BepInEx/BepInEx) is included unmodified under LGPL-2.1 - LICENSE-BepInEx-LGPL-2.1.txt
+- FMDY is licensed under GPL-3.0 - FMDY-LICENSE-GPL-3.0.txt
+- BepInEx (https://github.com/BepInEx/BepInEx) is included unmodified under LGPL-2.1 - FMDY-LICENSE-BepInEx-LGPL-2.1.txt

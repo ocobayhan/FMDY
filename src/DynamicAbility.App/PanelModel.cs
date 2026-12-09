@@ -341,7 +341,7 @@ namespace DynamicAbility.App
                 if (mine.Count > 0) all.Tabs.Insert(0, Table("İzlediklerim", "Players on your watchlist (add or remove them with the ★ button on a player's page)." + click, "Your watchlist is empty.", mine));
             }
             foreach (var label in tileOrder) all.Tiles.Add(new TileDto { Item1 = label, Item2 = tileSum[label].ToString(CultureInfo.InvariantCulture) });
-            all.Title = latest > DateTime.MinValue ? $"FMDY — {latest:dd.MM.yyyy}" : "FMDY";
+            all.Title = latest > DateTime.MinValue ? $"FMDY — {latest.Dmy()}" : "FMDY";
             string seasonEn = season != null ? Regex.Match(season, @"\d{4}/\d{2,4}").Value + " season" : null;
             all.Subtitle = $"All leagues · {leagues} {(leagues == 1 ? "league" : "leagues")}" + (seasonEn != null ? " · " + seasonEn : "");
             all.League = "All leagues";

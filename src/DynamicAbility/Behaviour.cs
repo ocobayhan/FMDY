@@ -41,6 +41,8 @@ namespace DynamicAbility
         }
 
         private bool _readSoon;
+        // Kullanıcı istedi (Başlat, "Update if due", ayar kaydı, lig seçimi): otomatik güncelleme kapalıyken de bir kontrol yapılır.
+        private bool _askedRead;
         // Geçici ölçüm (01.12.2026): yeniden yüklemeden sonra bütün ligler tam okunur (elle güncelleme gibi; son güncellemeden
         // 14 gün geçmediyse hiçbir şey yazılmaz) -> kilit ekranının okumaya etkisi ölçülür.
         private const bool MeasureOnReload = false;
@@ -189,7 +191,7 @@ namespace DynamicAbility
             else if (!_worldClock.IsRunning) _worldClock.Start();
             if (!world || _worldClock.Elapsed.TotalSeconds < 20)
             { _lastSeenDate = null; _nextAutoCheck = null; _lastPeekDate = null; _probeCandidate = null; return; }
-            if (!Plugin.AutoUpdate.Value) return;
+            if (!Plugin.AutoUpdate.Value && !_askedRead) return;
             if (GameReader.Peek(bindings, "GameProcessing") == "True"
                 || GameReader.Peek(bindings, "IsDuringMatch") == "True"
                 || GameReader.Peek(bindings, "IsViewingMatch") == "True") return;
@@ -245,7 +247,7 @@ namespace DynamicAbility
             _lastPeekDate = rawDate;
             // Kariyer açık ve oyun boşta: eski biçimdeki geçmiş kopyalar arka planda sıkıştırılır (oturumda bir kez; dosya işi, oyuna dokunmaz).
             if (!_tidyStarted) { _tidyStarted = true; StartDiskTidy(); }
-            if (_readSoon) { _readSoon = false; _lastSeenDate = date; StartRead(auto: !MeasureOnReload); return; }
+            if (_readSoon) { _readSoon = false; _askedRead = false; _lastSeenDate = date; StartRead(auto: !MeasureOnReload); return; }
 
             // Tarih geri gittiyse ya da çok ileri sıçradıysa başka bir kayıt yüklenmiş olabilir: yeniden değerlendir.
             if (_lastSeenDate != null && (date < _lastSeenDate.Value || (date - _lastSeenDate.Value).TotalDays > 60)) _nextAutoCheck = null;

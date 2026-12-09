@@ -228,7 +228,7 @@ namespace DynamicAbility.App
             _suppress = false;
             if (careers.Count == 0)
             {
-                ShowEmpty("No player data yet.\nWhen a career is opened in FM, FMDY reads the leagues and the lists appear here.");
+                ShowEmpty("No player data yet.\nStart FMDY in your career (Overview page or Ctrl+F9 in the game); FMDY then reads the leagues and the lists appear here.");
                 return;
             }
             FillLeagues(preferPath ?? _file?.Path);

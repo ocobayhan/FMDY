@@ -113,11 +113,11 @@ namespace DynamicAbility
             var players = Snapshots.FromGame(league, out _);
             if (players.Count == 0) return;
             bool inSeason = Snapshots.InSeason(league, out var why);
-            var snap = new HolidaySnapshot { Date = date.ToString("yyyy-MM-dd"), Season = Snapshots.Text(league.Get("SeasonName")), InSeason = inSeason, Why = why, Players = players };
-            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Holiday}-{_holidaySave}-{info.Slug}-{date:yyyy-MM-dd}.json"), snap.ToJson(), new UTF8Encoding(false));
-            Plugin.L.LogInfo($"Tatil fotoğrafı: {info.Key} {date:dd.MM.yyyy} — {players.Count} oyuncu, {(inSeason ? "sezonda" : why)}.");
+            var snap = new HolidaySnapshot { Date = date.Iso(), Season = Snapshots.Text(league.Get("SeasonName")), InSeason = inSeason, Why = why, Players = players };
+            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Holiday}-{_holidaySave}-{info.Slug}-{date.Iso()}.json"), snap.ToJson(), new UTF8Encoding(false));
+            Plugin.L.LogInfo($"Tatil fotoğrafı: {info.Key} {date.Dmy()} — {players.Count} oyuncu, {(inSeason ? "sezonda" : why)}.");
         }
 
-        private static string HDate(string raw) => GameText.TryParseGameDate(raw, out var d) ? d.ToString("dd.MM.yyyy") : raw ?? "?";
+        private static string HDate(string raw) => GameText.TryParseGameDate(raw, out var d) ? d.Dmy() : raw ?? "?";
     }
 }

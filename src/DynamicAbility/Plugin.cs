@@ -40,7 +40,7 @@ namespace DynamicAbility
 
     internal static class Plugin
     {
-        public const string Version = "0.2.0";
+        public const string Version = "0.9.0-beta";
 
         internal static ManualLogSource L;
         internal static ConfigFile Cfg; // yönetim uygulamasının "ayarlar" komutu için (Reload)

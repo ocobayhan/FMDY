@@ -261,7 +261,7 @@ namespace DynamicAbility.App
             all.Tiles.Add(new TileDto { Item1 = "Sezonda gelişen", Item2 = rows.Count(x => x.Net > 0).ToString(CultureInfo.InvariantCulture) });
             all.Tiles.Add(new TileDto { Item1 = "Sezonda gerileyen", Item2 = rows.Count(x => x.Net < 0).ToString(CultureInfo.InvariantCulture) });
             all.Tiles.Add(new TileDto { Item1 = "Oyuncu", Item2 = rows.Count.ToString(CultureInfo.InvariantCulture) });
-            all.Title = latest > DateTime.MinValue ? $"FMDY — {latest:dd.MM.yyyy}" : "FMDY";
+            all.Title = latest > DateTime.MinValue ? $"FMDY — {latest.Dmy()}" : "FMDY";
             all.Subtitle = $"Season review · {seasonText ?? item.Display}{(item.Current ? (latest.Month >= 6 && latest.Month <= 7 ? " · final" : " · in progress") : "")} · {sources.Count} {(sources.Count == 1 ? "league" : "leagues")}";
             all.League = "Season review";
             return all;

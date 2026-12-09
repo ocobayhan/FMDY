@@ -429,9 +429,24 @@ namespace DynamicAbility.App
             (@"^FMDY sayfası kapandı", "FMDY page closed"), (@"^FMDY sayfası: ", "FMDY page: "),
             (@"^FMDY sekmesi portala eklendi\.", "FMDY tab added to the Portal."), (@"^FMDY sekmesi: ", "FMDY tab: "),
             (@" \(bu oturumda kapatıldı\)", " (turned off for this session)"),
+            // 10.12.2026 denetim: çevirisi eksik satırlar
+            (@"^Kariyer bilgisi güncellendi: önek ""[^""]*"", kayıt ""(.*)"" -> ""(.*)""\.", "Career details updated: save \"$1\" is now \"$2\"."),
+            (@"^Lig seçimi yazılamadı: ", "Could not save the league choice: "),
+            (@"^(.+?): Haziran ortası, lig tablosu bitmiş görünmüyor \(play-off aşamaları\); sezon bitti sayıldı\.",
+                "$1: mid-June and the table doesn't look finished (play-offs); the season is treated as finished."),
+            (@"^(.+?): (.+?) sezonunun kapanışı kaçmış; önceki sezon verisi yetersiz \((\d+) oyuncu\), kapanış atlandı\.",
+                "$1: the end of the $2 season was missed and there is too little data from it ($3 players), so the season close was skipped."),
+            (@"^Yönetim uygulaması: Ayarlar yeniden yüklendi \(eklenti açık\)\.", "FMDY app: settings reloaded (mod on)."),
+            (@"^Yönetim uygulaması: Ayarlar yeniden yüklendi \(eklenti kapalı\)\.", "FMDY app: settings reloaded (mod off)."),
+            (@"^Dosya adları İngilizceye taşındı: (\d+) öğe, (\d+) öğe taşınamadı \(kilitli\)\.", "FMDY data files renamed to English: $1 items; $2 could not be moved (in use)."),
+            (@"^Dosya adları İngilizceye taşındı: (\d+) öğe\.", "FMDY data files renamed to English: $1 items."),
+            (@"^Ayar: (WriteMode|Impact) '([^']*)' -> '([^']*)'\.", "Setting $1 updated: '$2' -> '$3'."),
+            (@"^Bazı FMDY dosyaları taşınamadı.*$", "Some FMDY files couldn't be renamed (another program may be using them), so FMDY is paused this session. Restart the game."),
         }.Select(p => (new Regex(p.Item1, RegexOptions.Compiled | RegexOptions.CultureInvariant), p.Item2)).ToArray();
 
-        private static readonly Regex TrDate = new(@"\b(\d{2})\.(\d{2})\.(\d{4})\b", RegexOptions.Compiled);
+        private static readonly Regex CaPaNumbers = new(@"[+\-−]?\d+\s*(CA|PA)\b|\b(CA|PA)\s*[:=]?\s*[+\-−]?\d|\bPA kesintisi\b|(?i:\bpotansiyel)", RegexOptions.Compiled);
+
+        private static readonly Regex TrDate =new(@"\b(\d{2})\.(\d{2})\.(\d{4})\b", RegexOptions.Compiled);
 
         private static string WriteMode(string mode) => ConfigValues.WriteMode(mode) switch
         {
@@ -443,8 +458,10 @@ namespace DynamicAbility.App
         {
             text = text.Replace("Dynamic Ability", "FMDY").Replace("Dinamik Yetenek", "FMDY");
             if (level == "Bilgi" && Hidden.Any(h => h.IsMatch(text))) return null;
+            // Ürün kuralı: güç/potansiyel sayıları ve ipuçları arayüzde gösterilmez (10.12.2026 denetim: "+5 CA, +3 PA" sızıyordu).
+            if (CaPaNumbers.IsMatch(text)) return null;
             text = Regex.Replace(text, @";\s*çıktı:\s*.*\)\s*$", ")");
-            text = Regex.Replace(text, @"^FMDY ([\d.]+) (?:yeniden )?yüklendi \(yazma modu: ([^)]*)\)", m => $"FMDY {m.Groups[1].Value} loaded (write mode: {WriteMode(m.Groups[2].Value)})");
+            text = Regex.Replace(text, @"^FMDY ([\d.]+(?:-\w+)?) (?:yeniden )?yüklendi \(yazma modu: ([^)]*)\)", m => $"FMDY {m.Groups[1].Value} loaded (write mode: {WriteMode(m.Groups[2].Value)})");
             foreach (var (re, en) in Translations) if (re.IsMatch(text)) text = re.Replace(text, en);
             text = Regex.Replace(text, @"(?<![\d.,/])\b1 (league|player|club|update)s\b", "1 $1"); // "1 leagues" -> "1 league"
             // Denetim (04.12.2026): kullanıcıya "CA" jargonu gösterilmez.

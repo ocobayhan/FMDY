@@ -50,14 +50,14 @@ namespace DynamicAbility
                     _lastCommandResult = "Elle güncelleme başlatıldı.";
                     break;
                 case "kontrol":
-                    _nextAutoCheck = null; _readSoon = true;
+                    _nextAutoCheck = null; _readSoon = true; _askedRead = true;
                     _lastCommandResult = "Kontrol istendi (oyun boştayken yapılır).";
                     break;
                 case "ayarlar":
                     Plugin.Cfg?.Reload();
                     ReloadSelectionFlags(); // uygulamada lig seçimi değişmiş olabilir
                     // Kariyer başlatıldı/durduruldu ya da ayar değişti: oyun boştayken hemen yeniden kontrol (başlatılan kariyerde ilk okuma).
-                    _nextAutoCheck = null; _readSoon = true;
+                    _nextAutoCheck = null; _readSoon = true; _askedRead = true;
                     _lastCommandResult = $"Ayarlar yeniden yüklendi (eklenti {(Plugin.Enabled.Value ? "açık" : "kapalı")}).";
                     Plugin.L.LogInfo("Yönetim uygulaması: " + _lastCommandResult);
                     break;
@@ -107,14 +107,14 @@ namespace DynamicAbility
             {
                 Zaman = DateTime.Now.ToString("o"),
                 Surum = Plugin.Version,
-                Uyari = WriteWarning,
+                Uyari = WriteWarning ?? BackupWarning,
                 KariyerOnek = CurrentCareer,
                 KariyerAdi = CurrentCareerName,
                 KariyerEtkin = CareerActive,
                 Acik = Plugin.Enabled.Value,
                 KariyerYuklu = PlayerMemory.WorldLoaded() == true,
                 Kariyer = _panelSave,
-                OyunTarihi = _lastSeenDate?.ToString("yyyy-MM-dd"),
+                OyunTarihi = _lastSeenDate?.Iso(),
                 Mesgul = _reader.Busy || _cycle != null,
                 Ilerleme = _panel.BusyText ?? _chunkProgress,
                 Takvim = _panel.Schedule,

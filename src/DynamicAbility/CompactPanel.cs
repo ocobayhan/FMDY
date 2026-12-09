@@ -115,7 +115,8 @@ namespace DynamicAbility
             if (!list.Contains(CurrentCareer)) list.Add(CurrentCareer);
             Plugin.ActiveCareers.Value = string.Join(",", list); // BepInEx ayar dosyasına hemen yazar
             Plugin.Cfg?.Save();
-            _nextAutoCheck = null; _readSoon = true;
+            _nextAutoCheck = null; _readSoon = true; _askedRead = true;
+            CareerActive = true; // Ctrl+F9 hemen "başlatıldı" göstersin (sonraki kontrolü beklemeden)
             _leaguesOpen = false;
             string leagues = LeagueOptions == null ? "" : string.Join(", ", LeagueOptions.Where(o => o.On).Select(o => o.Key));
             Plugin.L.LogInfo($"Ctrl+F9: FMDY bu kariyerde başlatıldı (\"{CurrentCareerName}\", önek {CurrentCareer}). Ligler: {leagues}");
@@ -128,7 +129,7 @@ namespace DynamicAbility
             _leaguesOpen = false;
             if (!_leaguesChanged) return;
             _leaguesChanged = false;
-            if (CareerActive == true) { _nextAutoCheck = null; _readSoon = true; }
+            if (CareerActive == true) { _nextAutoCheck = null; _readSoon = true; _askedRead = true; }
             _panel.ShowMessage("League choice saved. It applies from the next update.");
         }
 

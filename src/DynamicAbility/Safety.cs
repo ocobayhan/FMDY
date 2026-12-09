@@ -23,11 +23,14 @@ namespace DynamicAbility
         internal static bool? CareerActive { get; private set; }
 
         /// <summary>Kariyer bellekten çıktı (ana menü / başka kayıt yükleniyor).</summary>
-        private static void ForgetCareer() { CurrentCareer = null; CurrentCareerName = null; CareerActive = null; }
+        private static void ForgetCareer() { CurrentCareer = null; CurrentCareerName = null; CareerActive = null; BackupWarning = null; }
         private bool _versionWarned;
 
         /// <summary>Canlı durumdaki uyarı (uygulama gösterir); yoksa null.</summary>
         internal static string WriteWarning { get; private set; }
+
+        /// <summary>Kayıt yedeği alınamadığı için bu kariyerde yazma kapalı (uygulama "All good" yerine bunu gösterir); İngilizce.</summary>
+        internal static string BackupWarning { get; private set; }
 
         internal static string SavesFolder() =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", "Football Manager 27", "games");
@@ -71,6 +74,9 @@ namespace DynamicAbility
             try
             {
                 string src = Path.Combine(SavesFolder(), rawSave + ".fm");
+                // Kayıt "games" altındaki bir klasördeyse orada aranır (10.12.2026 denetim).
+                if (!File.Exists(src) && Directory.Exists(SavesFolder()))
+                    try { src = Directory.EnumerateFiles(SavesFolder(), rawSave + ".fm", SearchOption.AllDirectories).FirstOrDefault() ?? src; } catch (Exception) { }
                 if (!File.Exists(src)) return $"kayıt dosyası bulunamadı ({src}); yedek alınamadığı için oyuna yazılmadı";
                 string dir = Path.Combine(Plugin.OutputFolder(), DataNames.SaveBackups, save);
                 Directory.CreateDirectory(dir);
@@ -79,7 +85,7 @@ namespace DynamicAbility
                 DateTime? latest = existing.Select(f => ParseDate(Path.GetFileName(f).Length >= 10 ? Path.GetFileName(f).Substring(0, 10) : null))
                                            .FirstOrDefault(d => d != null);
                 if (latest != null && latest.Value <= date && (date - latest.Value).TotalDays < BackupEveryDays) return null;
-                string dest = Path.Combine(dir, $"{date:yyyy-MM-dd} {rawSave}.fm");
+                string dest = Path.Combine(dir, $"{date.Iso()} {rawSave}.fm");
                 File.Copy(src, dest, true);
                 // Yeni alınan yedek asla silinmez. 03.12.2026: kayıt geri alınınca (2aytest 15.06.2027 -> 13.07.2026) eski ilerleyişin
                 // yedekleri ada göre "daha yeni" sayılıyor, yeni alınan en eski görünüp hemen siliniyordu -> "kayıt yedeği alınamadı"
@@ -134,10 +140,10 @@ namespace DynamicAbility
                 foreach (var p in lostList) { p.VirtualCa += p.LastWritten; p.LastWritten = 0; }
                 Output.SaveState(path, st);
                 c.FlushNow.Add(info.Slug);
-                string msg = $"FMDY: {info.Name} — kayıt son güncellemeden ({last:dd.MM.yyyy}) önceki haline dönmüş; {lost} oyuncunun değişikliği yeniden yazılıyor.";
+                string msg = $"FMDY: {info.Name} — kayıt son güncellemeden ({last.Dmy()}) önceki haline dönmüş; {lost} oyuncunun değişikliği yeniden yazılıyor.";
                 Plugin.L.LogInfo(msg + $" (yazılmış görünen {kept})");
                 c.Notes.Add($"{info.Name}: {lost} oyuncunun kaybolan değişikliği yeniden yazıldı");
-                _panel.Notify($"FMDY: {info.Name} — the save is back to its state before the last update ({last:dd.MM.yyyy}); re-applying changes for {lost} players.");
+                _panel.Notify($"FMDY: {info.Name} — the save is back to its state before the last update ({last.Dmy()}); re-applying changes for {lost} players.");
             }
         }
     }

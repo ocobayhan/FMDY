@@ -12,7 +12,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>FMDY</AssemblyName>
     <RootNamespace>DynamicAbility.App</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.9.0-beta</Version>
     <Product>FMDY</Product>
     <ApplicationIcon>fmdy.ico</ApplicationIcon>
   </PropertyGroup>
@@ -20,6 +20,7 @@
   <ItemGroup>
     <!-- Dosya adları ve ayar değerleri eklentiyle ortak (08.12.2026). -->
     <Compile Include="../DynamicAbility.Core/DataNames.cs" Link="DataNames.cs" />
+    <Compile Include="../DynamicAbility.Core/DateText.cs" Link="DateText.cs" />
   </ItemGroup>
 
   <ItemGroup>

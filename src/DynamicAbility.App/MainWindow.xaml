@@ -437,7 +437,7 @@
               <StackPanel>
                 <TextBlock Text="In short" Style="{StaticResource CardTitle}"/>
                 <TextBlock TextWrapping="Wrap" LineHeight="22" Foreground="#D0D3DD">
-                  <Run x:Name="HelpSchedule" Text="• Every second month (August, October, December, February, April, June; on the 12th), the players in the tracked leagues are read."/><LineBreak/>
+                  <Run x:Name="HelpSchedule" Text="• Every second month (August, October, December, February, April, June; on the 10th), the players in the tracked leagues are read."/><LineBreak/>
                   <Run Text="• Each player's match ratings are compared with the rating expected for their level and position."/><LineBreak/>
                   <Run Text="• Players who keep playing above expectation improve; those who keep falling below it decline. A single good or bad match changes nothing."/><LineBreak/>
                   <Run Text="• The stronger a player already is, the harder it gets to rise further; the league's best don't improve easily."/><LineBreak/>

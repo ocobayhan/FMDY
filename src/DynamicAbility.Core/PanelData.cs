@@ -138,7 +138,7 @@ namespace DynamicAbility
         /// <param name="wrote">Oyuna gerçekten yazıldıysa true.</param>
         public static PanelData Build(UpdateResult r, string ownClub, string division, string writeNote, bool wrote, SaveState state = null)
         {
-            var d = new PanelData { Title = $"{Name} — {r.Date:dd.MM.yyyy}", Version = Version };
+            var d = new PanelData { Title = $"{Name} — {r.Date.Dmy()}", Version = Version };
             d.Subtitle = $"{division} · {r.Season} sezonu";
             d.Notice = wrote || r.Committed ? null : "Önizleme: bu okumada oyuna bir şey yazılmadı.";
 
@@ -482,7 +482,7 @@ namespace DynamicAbility
         {
             var d = new PanelData { Title = $"{Name} — Milli turnuvalar", League = NationalKey,
                 Subtitle = "Dünya Kupası / Avrupa Şampiyonası / Copa América (en az 3 maç oynayanlar; elemeler ve dostluklar sayılmaz)",
-                Notice = $"Son güncelleme {date:dd.MM.yyyy}. Turnuvada seviyesinin belirgin üstünde ya da altında oynayanlar turnuva bitince bir kez güçlenir ya da geriler." };
+                Notice = $"Son güncelleme {date.Dmy()}. Turnuvada seviyesinin belirgin üstünde ya da altında oynayanlar turnuva bitince bir kez güçlenir ya da geriler." };
             var rows = new List<(string league, string player, NatResult r)>();
             foreach (var (league, state) in leagues)
                 foreach (var st in state.Players.Values)

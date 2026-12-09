@@ -153,7 +153,17 @@ namespace DynamicAbility.App
             Progress.Visibility = fresh && st.Mesgul && !string.IsNullOrEmpty(st.Ilerleme) ? Visibility.Visible : Visibility.Collapsed;
             if (fresh && st.Mesgul) Progress.Text = ProgressText(st.Ilerleme);
 
-            if (st != null && !string.IsNullOrEmpty(st.Kariyer)) _liveCareer = st.Kariyer;
+            if (st != null && !string.IsNullOrEmpty(st.Kariyer) && st.Kariyer != _liveCareer)
+            {
+                // 10.12.2026 denetim: oyunda başka kariyer yüklenince Ligler / Season review sayfaları eskisini gösteriyordu.
+                bool switched = _liveCareer != null;
+                _liveCareer = st.Kariyer;
+                if (switched && DebugCareer == null)
+                {
+                    if (_leaguesReady) _leagues.Init(_liveCareer);
+                    if (_reportReady) _report.Init(_liveCareer);
+                }
+            }
             if (_leaguesReady && _tick % 10 == 0) _leagues.RefreshIfChanged();
             if (_reportReady && _tick % 10 == 5) _report.RefreshIfChanged();
             if (_tick % 15 == 0) RefreshOverview();
@@ -198,11 +208,11 @@ namespace DynamicAbility.App
                 _pendingCommand = 0;
             }
 
-            bool ready = fresh && st.Acik && st.KariyerYuklu && !st.Mesgul;
+            bool ready = fresh && st.Acik && st.KariyerYuklu && st.KariyerEtkin == true && !st.Mesgul; // başlatılmamış kariyerde düğmeler bir şey yapmaz
             EnableActions(ready, !fm);
             ActionsHint.Text = ready
                 ? $"Updates happen on their own {ScheduleWords(_updateDay)}; you normally don't need these buttons."
-                : "These buttons only work while FM is open and a career is loaded.";
+                : "These buttons only work while FM is open and FMDY is started in the loaded career.";
             ChkDoorstop.IsEnabled = !fm && door != null;
             ChkDoorstop.IsChecked = door == true;
             DoorstopNote.Text = door == null ? "doorstop_config.ini not found (BepInEx doesn't seem to be installed)."
@@ -304,10 +314,10 @@ namespace DynamicAbility.App
 
         // Gösterilen tarih İngilizce: "13 July 2026" (Son/Sıradaki güncelleme kutularıyla aynı biçim).
         private static string FormatDate(string iso) =>
-            DateTime.TryParse(iso, out var d) ? d.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "-";
+            DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "-";
 
         private static string FormatTime(string iso) =>
-            DateTime.TryParse(iso, out var d) ? $"{d:HH:mm}  " : "";
+            DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? $"{d:HH:mm}  " : "";
 
         private void Send(string command, string label)
         {
@@ -349,6 +359,12 @@ namespace DynamicAbility.App
 
         private void ChkEnabled_Click(object sender, RoutedEventArgs e)
         {
+            if (GameFolder.Root == null || !File.Exists(GameFolder.ConfigFile))
+            {
+                ChkEnabled.IsChecked = true;
+                ShowResult("Open FM with mods once first: the settings file is created then (FMDY is on by default).");
+                return;
+            }
             try
             {
                 CfgFile.Write(new Dictionary<string, string> { ["General.Enabled"] = ChkEnabled.IsChecked == true ? "true" : "false" });
@@ -683,8 +699,11 @@ namespace DynamicAbility.App
                 else
                 {
                     HealthBox.Background = Ui.Brush("#1A2E1F"); HealthIcon.Text = ""; HealthIcon.Foreground = Green;
-                    HealthTitle.Text = "No problems found";
-                    HealthSub.Text = entries.Count == 0 ? "No notifications yet in this FM session." : "No errors or warnings in the last FM session.";
+                    bool noLog = GameFolder.Root == null || !File.Exists(GameFolder.LogFile);
+                    if (noLog) { HealthBox.Background = Ui.Brush("#232733"); HealthIcon.Foreground = Ui.Dim; }
+                    HealthTitle.Text = noLog ? "Nothing to check yet" : "No problems found";
+                    HealthSub.Text = noLog ? "FM hasn't been opened with mods yet, so there is no log to check."
+                        : entries.Count == 0 ? "No notifications yet in this FM session." : "No errors or warnings in the last FM session.";
                 }
                 NavLogText.Text = err + warn > 0 ? $"Notifications ({err + warn})" : "Notifications";
             }
@@ -703,13 +722,12 @@ namespace DynamicAbility.App
 
         private void ReloadSettings()
         {
-            if (GameFolder.Root == null || !File.Exists(GameFolder.ConfigFile))
-            {
-                SettingsResult.Text = "Settings file not found (FM has to be opened with mods at least once).";
-                return;
-            }
+            // 10.12.2026 denetim: ayar dosyası yokken form boş kalıp "her şey kapalı" görünüyordu; artık varsayılanlar gösterilir
+            // (kaydetme yine ilk FM açılışından sonra), kayıt yedekleri listesi de dolar.
+            bool noFile = GameFolder.Root == null || !File.Exists(GameFolder.ConfigFile);
             Dictionary<string, string> v;
-            try { v = CfgFile.Read(); }
+            if (noFile) v = new Dictionary<string, string>();
+            else try { v = CfgFile.Read(); }
             catch (Exception ex) { SettingsResult.Foreground = Ui.Down; SettingsResult.Text = "The settings file can't be read right now (the game may be writing it); try again in a moment. " + ex.Message; return; }
             string Get(string k, string def = "") => v.TryGetValue(k, out var x) ? x : def;
             SetDay.Text = Get("General.UpdateDayOfMonth", "10");
@@ -745,7 +763,7 @@ namespace DynamicAbility.App
             SetInGame.IsChecked = Get("General.InGameDisplay", "true").Equals("true", StringComparison.OrdinalIgnoreCase);
             ChkEnabled.IsChecked = Get("General.Enabled", "true").Equals("true", StringComparison.OrdinalIgnoreCase);
             _shownSettings = FormSettings();
-            SettingsResult.Text = "";
+            SettingsResult.Text = noFile ? "These are the default settings. Open FM with mods once; after that you can change them here." : "";
         }
 
         // Denetim (04.12.2026): Kaydet bütün formu yazıyordu -> oyunda Ctrl+F9'dan değişen ayarlar (bildirimler vb.) eski değerle
@@ -890,7 +908,7 @@ namespace DynamicAbility.App
                 string dir = Path.Combine(GameFolder.BackupFolder, DataNames.Manual);
                 // Denetim (04.12.2026): aynı dakikadaki ikinci yedek birincinin üstüne yazıyordu -> saniyeli ad, üstüne yazma yok.
                 // FM kaydı o sırada yazıyorsa (boyut/tarih kopya sırasında değişti) yarım kopya silinir ve kullanıcı uyarılır.
-                string dest = Path.Combine(dir, $"{DateTime.Now:yyyy-MM-dd HHmmss} {Path.GetFileName(src)}");
+                string dest = Path.Combine(dir, $"{DateTime.Now.ToString("yyyy-MM-dd HHmmss", System.Globalization.CultureInfo.InvariantCulture)} {Path.GetFileName(src)}");
                 await System.Threading.Tasks.Task.Run(() =>
                 {
                     Directory.CreateDirectory(dir);
@@ -924,7 +942,7 @@ namespace DynamicAbility.App
             // Denetim (05.12.2026): ilk FM açılışından önce alanlar boş, "Kaydet" gün hatası veriyordu.
             if (GameFolder.Root == null || !File.Exists(GameFolder.ConfigFile))
             { SettingsResult.Text = "Open FM with mods once first: the settings file is created then, and you can change settings here afterwards."; return; }
-            if (!int.TryParse(SetDay.Text.Trim(), out int day) || day < 1 || day > 28) { SettingsResult.Text = "The update day must be between 1 and 28."; SetDay.Focus(); return; }
+            if (!int.TryParse(SetDay.Text.Trim(), out int day) || day < 0 || day > 28) { SettingsResult.Text = "The update day must be between 1 and 28 (0 = about every 18 days)."; SetDay.Focus(); return; }
             string mode = (SetWriteMode.SelectedItem as ComboBoxItem)?.Tag as string ?? ConfigValues.Started;
             Dictionary<string, string> current;
             try { current = CfgFile.Read(); }

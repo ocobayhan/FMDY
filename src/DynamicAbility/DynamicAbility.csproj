@@ -4,7 +4,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>DynamicAbility.Logic</AssemblyName>
     <RootNamespace>DynamicAbility</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.9.0-beta</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

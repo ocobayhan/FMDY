@@ -115,7 +115,7 @@ namespace DynamicAbility
             var all = r.Proposals;
             sb.AppendLine($"FMDY (FM Dinamik Yetenek) — {(dryRun ? "KURU ÇALIŞTIRMA (oyuna hiçbir şey yazılmadı)" : "GÜNCELLEME (oyuna yazıldı)")}");
             if (writeNote != null) sb.AppendLine($"Yazma: {writeNote}");
-            sb.AppendLine($"Oyun tarihi: {r.Date:dd.MM.yyyy}   Sezon: {r.Season}   Kulüp: {club}   Lig: {division}");
+            sb.AppendLine($"Oyun tarihi: {r.Date.Dmy()}   Sezon: {r.Season}   Kulüp: {club}   Lig: {division}");
             sb.AppendLine(r.Committed
                 ? $"Bu sezonun {r.UpdateNumber}. güncellemesi olarak kaydedildi."
                 : $"ÖNİZLEME: durum ilerletilmedi ({r.NotCommittedReason}).");

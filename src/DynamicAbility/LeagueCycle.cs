@@ -144,7 +144,7 @@ namespace DynamicAbility
                 if ((!string.IsNullOrEmpty(rawSave) && rawSave != oldSave) || (!string.IsNullOrEmpty(manager) && manager != oldManager))
                 {
                     int i = lines.FindIndex(l => l.StartsWith(uid + ";", StringComparison.Ordinal));
-                    string first = mine.Length > 4 ? mine[4] : $"{date:yyyy-MM-dd}";
+                    string first = mine.Length > 4 ? mine[4] : $"{date.Iso()}";
                     lines[i] = $"{uid};{mine[1]};{(string.IsNullOrEmpty(manager) ? oldManager : manager)};{(string.IsNullOrEmpty(rawSave) ? oldSave : rawSave)};{first}";
                     File.WriteAllLines(path, lines, new UTF8Encoding(true));
                     Plugin.L.LogInfo($"Kariyer bilgisi güncellendi: önek \"{mine[1]}\", kayıt \"{oldSave}\" -> \"{rawSave}\".");
@@ -163,7 +163,7 @@ namespace DynamicAbility
                 }
             }
             if (taken) key = $"{nameKey}-{uid}";
-            lines.Add($"{uid};{key};{manager};{rawSave};{date:yyyy-MM-dd}");
+            lines.Add($"{uid};{key};{manager};{rawSave};{date.Iso()}");
             File.WriteAllLines(path, lines, new UTF8Encoding(true));
             Plugin.L.LogInfo($"Yeni kariyer kaydedildi: menajer {manager} (kimlik {uid}), kayıt \"{rawSave}\" -> dosya öneki \"{key}\".");
             return key;
@@ -345,9 +345,14 @@ namespace DynamicAbility
             {
                 // Yazmadan önce kayıt yedeği; asıl kariyer modlarında (Seçili/Açık) yedek alınamazsa yazılmaz.
                 string backupError = EnsureBackup(save, rawSave, date);
-                if (backupError != null)
+                if (backupError == null) BackupWarning = null;
+                else
                 {
                     Plugin.L.LogWarning("Kayıt yedeği: " + backupError);
+                    // 10.12.2026 denetim: yedek alınamayınca uygulama "All good" diyordu; artık uyarı gösterir.
+                    if (realMode) BackupWarning = $"FMDY couldn't back up the save \"{rawSave}\", so to keep it safe no players are changed in this career. "
+                        + @"FMDY looks for the save file in Documents\Sports Interactive\Football Manager 27\games. Save the game there under this name "
+                        + "(a cloud-only save can't be backed up) and FMDY carries on at its next check. Details in Notifications.";
                     if (realMode) { canWrite = false; writeNote = backupError; _panel.Notify("FMDY: could not back up the save, so no players were changed. Details in the FMDY app (Notifications).", important: true); }
                 }
             }
@@ -357,7 +362,7 @@ namespace DynamicAbility
             _panelSave = save;
             _cycle = new Cycle { Auto = auto, Date = date, Save = save, RawSave = rawSave, Club = club, CanWrite = canWrite, WriteNote = writeNote, CareerById = byId };
             _cycle.Chosen.AddRange(chosen);
-            Plugin.L.LogInfo($"Güncelleme döngüsü ({date:dd.MM.yyyy}): {chosen.Count} lig — " + string.Join(", ", chosen.Select(l => l.Key))
+            Plugin.L.LogInfo($"Güncelleme döngüsü ({date.Dmy()}): {chosen.Count} lig — " + string.Join(", ", chosen.Select(l => l.Key))
                              + (club == null ? " (kulüp yok: menajer işsiz)" : "")
                              + (new Settings().ApplyImpact(Plugin.Impact?.Value).StepScale > 1.3 ? " · form etkisi: Güçlü" : " · form etkisi: Standart"));
             LoadNationalPanel(_cycle);
@@ -422,10 +427,10 @@ namespace DynamicAbility
                 var seen = ParseDate(k0?.LastRead) ?? ParseDate(k0?.LastUpdate);
                 if (seen != null && seen.Value > c.Date.AddDays(60))
                 {
-                    string msg = $"FMDY: bu kayıt adı (\"{c.Save}\") daha ileri tarihli ({seen:dd.MM.yyyy}) başka bir kariyerde kullanılmış. "
+                    string msg = $"FMDY: bu kayıt adı (\"{c.Save}\") daha ileri tarihli ({seen.Dmy()}) başka bir kariyerde kullanılmış. "
                                  + "Karışmasın diye hiçbir şey yapılmadı. Bu kariyeri FARKLI bir adla kaydet (adında \"test\" geçsin).";
                     Plugin.L.LogWarning(msg);
-                    _panel.ShowSummaryToast($"FMDY: this save name (\"{c.Save}\") was used by another career with a later date ({seen:dd.MM.yyyy}). Nothing was done so they do not mix. Save this career under a DIFFERENT name.", important: true);
+                    _panel.ShowSummaryToast($"FMDY: this save name (\"{c.Save}\") was used by another career with a later date ({seen.Dmy()}). Nothing was done so they do not mix. Save this career under a DIFFERENT name.", important: true);
                     _panel.HideBusy();
                     _cycle = null;
                     _nextAutoCheck = c.Date.AddDays(1); // aynı gün tekrar tekrar uyarmasın; ertesi gün (ad değiştiyse yeni dosyalarla) yeniden
@@ -440,7 +445,7 @@ namespace DynamicAbility
                 if (known != null && known.LastRead == null && Plugin.UpdateDayOfMonth.Value > 0)
                 {
                     // Ayda bir kuralına geçiş: önceki sürümde ligler sık okunuyordu; bu ay okunmuş sayılır, sıradaki ayın 10'u.
-                    known.LastRead = c.Date.ToString("yyyy-MM-dd");
+                    known.LastRead = c.Date.Iso();
                     Output.SaveState(StatePath(c, info), known);
                 }
                 bool inSeason = false; string why = null, season = null;
@@ -625,8 +630,8 @@ namespace DynamicAbility
             {
                 if (!GameText.TryParseGameDate(raw.Get("CurrentGameDate"), out var date) || date != c.Date)
                 {
-                    if (c.Chunked) { PauseCycle(c, $"oyun tarihi değişti: {date:dd.MM.yyyy}"); return; }
-                    Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date:dd.MM.yyyy} -> {date:dd.MM.yyyy}); oyun boşta kalınca yeniden.");
+                    if (c.Chunked) { PauseCycle(c, $"oyun tarihi değişti: {date.Dmy()}"); return; }
+                    Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date.Dmy()} -> {date.Dmy()}); oyun boşta kalınca yeniden.");
                     _cycle = null;
                     _nextAutoCheck = null;
                     return;
@@ -691,7 +696,7 @@ namespace DynamicAbility
                 if (!GameText.TryParseGameDate(raw.Get("CurrentGameDate"), out var date) || date != c.Date)
                 {
                     // Oyun ilerledi: bu tarihte yazmak güvenli değil. Döngü durur; ertesi boş günde baştan.
-                    Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date:dd.MM.yyyy} -> {date:dd.MM.yyyy}); oyun boşta kalınca yeniden.");
+                    Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date.Dmy()} -> {date.Dmy()}); oyun boşta kalınca yeniden.");
                     _cycle = null;
                     _nextAutoCheck = null;
                     return;
@@ -959,7 +964,7 @@ namespace DynamicAbility
         {
             string folder = Plugin.OutputFolder();
             string root = Path.Combine(folder, DataNames.History, c.Save);
-            string dir = Path.Combine(root, c.Date.ToString("yyyy-MM-dd"));
+            string dir = Path.Combine(root, c.Date.Iso());
             Directory.CreateDirectory(dir);
             foreach (var f in CareerFiles(folder, c.Save)) SnapshotStore.Save(f, dir); // sıkıştırılmış (~10 kat küçük)
             PruneSnapshots(root);
@@ -1063,7 +1068,7 @@ namespace DynamicAbility
                 if (seen != null && seen.Value > c.Date && (ahead == null || seen > ahead)) ahead = seen;
             }
             if (ahead == null) return;
-            string bk = Path.Combine(folder, DataNames.Backup, $"{c.Save}-rollback-{DateTime.Now:yyyyMMdd-HHmmss}");
+            string bk = Path.Combine(folder, DataNames.Backup, $"{c.Save}-rollback-{DateTime.Now.Stamp()}");
             Directory.CreateDirectory(bk);
             foreach (var f in CareerFiles(folder, c.Save)) File.Move(f, Path.Combine(bk, Path.GetFileName(f)));
             string root = Path.Combine(folder, DataNames.History, c.Save);
@@ -1105,16 +1110,16 @@ namespace DynamicAbility
                 lock (SnapshotStore.Gate) // arka plan sıkıştırması dosyayı tam bu anda .gz'ye çevirmesin
                     foreach (var f in Directory.GetFiles(pick).Where(f => !f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
                         SnapshotStore.Restore(f, Path.Combine(folder, SnapshotStore.LogicalName(f)));
-                msg = $"FMDY: kayıt geri alınmış (eklenti verisi {ahead:dd.MM.yyyy} tarihindeydi, oyun {c.Date:dd.MM.yyyy}). "
+                msg = $"FMDY: kayıt geri alınmış (eklenti verisi {ahead.Dmy()} tarihindeydi, oyun {c.Date.Dmy()}). "
                       + $"Eklenti verisi {Path.GetFileName(pick)} kopyasına döndürüldü; kaldığı yerden devam ediyor.";
             }
             else
-                msg = $"FMDY: kayıt geri alınmış (eklenti verisi {ahead:dd.MM.yyyy}, oyun {c.Date:dd.MM.yyyy}); uygun kopya yok, bu kariyer için sıfırdan başlanıyor.";
+                msg = $"FMDY: kayıt geri alınmış (eklenti verisi {ahead.Dmy()}, oyun {c.Date.Dmy()}); uygun kopya yok, bu kariyer için sıfırdan başlanıyor.";
             Plugin.L.LogInfo(msg + $" Eski veri: {bk}");
             _panel.ClearLeagues(); // geri yüklenen kopyanın panelleri bu döngüde yeniden yüklenir
             _panel.ShowSummaryToast(pick != null
-                ? $"FMDY: you loaded an older save (FMDY data was at {ahead:dd.MM.yyyy}, the game is at {c.Date:dd.MM.yyyy}). FMDY went back to its copy from {Path.GetFileName(pick)} and carries on from there."
-                : $"FMDY: you loaded an older save (FMDY data {ahead:dd.MM.yyyy}, game {c.Date:dd.MM.yyyy}). No matching copy, so FMDY starts this career from scratch.", important: true);
+                ? $"FMDY: you loaded an older save (FMDY data was at {ahead.Dmy()}, the game is at {c.Date.Dmy()}). FMDY went back to its copy from {Path.GetFileName(pick)} and carries on from there."
+                : $"FMDY: you loaded an older save (FMDY data {ahead.Dmy()}, game {c.Date.Dmy()}). No matching copy, so FMDY starts this career from scratch.", important: true);
         }
 
         /// <summary>
@@ -1156,7 +1161,7 @@ namespace DynamicAbility
                     if (dApps == 0 && delta == 0) continue;
                     var rec = new MonthRecord
                     {
-                        Date = date.Value.ToString("yyyy-MM-dd"), Apps = dApps, Minutes = Math.Max(0, min - p0.min),
+                        Date = date.Value.Iso(), Apps = dApps, Minutes = Math.Max(0, min - p0.min),
                         Rating = dApps > 0 && (sum - p0.sum) / dApps is double rv && rv >= 3.0 && rv <= 10.0 ? rv : 0, Expected = exp, Delta = delta,
                     };
                     if (!added.TryGetValue(st, out var list)) added[st] = list = new List<MonthRecord>();
@@ -1359,7 +1364,7 @@ namespace DynamicAbility
                     if (neverRead && !offSeasonWindow && info.Year != null && !c.BatchTimedOut && !info.Probe)
                     {
                         known ??= new SaveState { HistoryVersion = 1 };
-                        string month = date.ToString("yyyy-MM");
+                        string month = date.IsoMonth();
                         if (known.NoTableMonth != month)
                         {
                             known.NoTableMonth = month;
@@ -1406,7 +1411,7 @@ namespace DynamicAbility
                 if (check.Count > 0)
                 {
                     known ??= new SaveState();
-                    known.LastRead = date.ToString("yyyy-MM-dd");
+                    known.LastRead = date.Iso();
                     if (known.NoTableCount > 0) { known.NoTableCount = 0; known.NoTableMonth = null; _pgDirty = true; } // tablo geldi: uyarı kalkar
                     Output.SaveState(statePath, known);
                 }
@@ -1459,7 +1464,7 @@ namespace DynamicAbility
                     FlushPending(league, known, statePath, c);
                     Plugin.L.LogInfo($"{info.Key}: yazma bu kariyerde başladı; izlerken biriken farklardan {c.Written - before} oyuncu oyuna yazıldı.");
                 }
-                known.WritesSince = date.ToString("yyyy-MM-dd");
+                known.WritesSince = date.Iso();
                 Output.SaveState(statePath, known);
             }
 
@@ -1555,7 +1560,7 @@ namespace DynamicAbility
                 // 26.11.2031: elle okuma (Ctrl+F6) 14 günü geçince ay ortasında güncelleme yazdı. Ayda bir kuralı: bu ayın güncellemesi
                 // yapıldıysa elle okuma yalnızca önizleme.
                 if (c.FlushNow.Contains(info.Slug)) FlushPending(league, known, statePath, c); // kaybolan yazmalar
-                Preview($"Önizleme ({date:dd.MM.yyyy}): bu dönemin güncellemesi yapıldı; sıradaki {NextDue(date, interval):dd.MM.yyyy}. Hiçbir şey yazılmadı.");
+                Preview($"Önizleme ({date.Dmy()}): bu dönemin güncellemesi yapıldı; sıradaki {NextDue(date, interval).Dmy()}. Hiçbir şey yazılmadı.");
                 c.Notes.Add($"{info.Name}: bu dönemin güncellemesi yapılmış, önizleme");
                 return;
             }
@@ -1563,7 +1568,7 @@ namespace DynamicAbility
             {
                 // Araştırma (01.12.2026): sezon arasında elle güncelleme sezonu erken devirip "sezonun ilk güncellemesi"ni harcıyordu
                 // (ilk gerçek güncelleme telafi alıyordu). Sezon oynanmıyorken elle okuma yalnızca önizleme.
-                Preview($"{info.Name}: {why} ({date:dd.MM.yyyy}); güncelleme yok. Tablolar okunan veriden, hiçbir şey yazılmadı.");
+                Preview($"{info.Name}: {why} ({date.Dmy()}); güncelleme yok. Tablolar okunan veriden, hiçbir şey yazılmadı.");
                 c.Notes.Add($"{info.Name}: sezon oynanmıyor, önizleme");
                 return;
             }
@@ -1573,7 +1578,7 @@ namespace DynamicAbility
                 {
                     FlushPending(league, known, statePath, c);
                     Due(NextDue(date, interval));
-                    Preview($"{info.Name}: {why} ({date:dd.MM.yyyy}); güncelleme yok. Tablolar okunan veriden, hiçbir şey yazılmadı.");
+                    Preview($"{info.Name}: {why} ({date.Dmy()}); güncelleme yok. Tablolar okunan veriden, hiçbir şey yazılmadı.");
                     return;
                 }
                 if (known?.LastUpdate != null && known.Season == season
@@ -1583,7 +1588,7 @@ namespace DynamicAbility
                 {
                     if (c.FlushNow.Contains(info.Slug)) FlushPending(league, known, statePath, c); // kaybolan yazmalar
                     Due(NextDue(last, interval));
-                    Preview($"Önizleme ({date:dd.MM.yyyy}): son güncelleme {last:dd.MM.yyyy}, sıradaki {NextDue(last, interval):dd.MM.yyyy}. Hiçbir şey yazılmadı.");
+                    Preview($"Önizleme ({date.Dmy()}): son güncelleme {last.Dmy()}, sıradaki {NextDue(last, interval).Dmy()}. Hiçbir şey yazılmadı.");
                     return;
                 }
             }
@@ -1602,7 +1607,7 @@ namespace DynamicAbility
             if (c.CanWrite && state.WritesSince == null)
             {
                 foreach (var st in state.Players.Values) { st.VirtualCa = 0; st.VirtualPa = 0; }
-                state.WritesSince = date.ToString("yyyy-MM-dd");
+                state.WritesSince = date.Iso();
             }
             if (state.Season == season)
             {
@@ -1634,7 +1639,7 @@ namespace DynamicAbility
             if (final) note = $"Sezon sonu (kapanış) güncellemesi, {season}. " + note;
             if (result.Committed) Output.SaveState(statePath, state);
 
-            string stamp = $"{c.Save}-{info.Slug}-{date:yyyy-MM-dd}" + (result.Committed ? "" : "-preview");
+            string stamp = $"{c.Save}-{info.Slug}-{date.Iso()}" + (result.Committed ? "" : "-preview");
             File.WriteAllText(Path.Combine(folder, $"{DataNames.Decisions}-{stamp}.csv"), Output.Csv(result), utf8Bom);
             if (written != null && written.Written > 0)
                 File.WriteAllText(Path.Combine(folder, $"{DataNames.Written}-{stamp}.csv"), written.Csv.ToString(), utf8Bom);
@@ -1665,7 +1670,7 @@ namespace DynamicAbility
                 var sb = new StringBuilder("Lig;Tarih;Oyuncu;Takim;Yas;Mevki;Grup;CA;PA;Mac;Dakika;Puan;SakatGun;KiralikDisarida;KulupMac;AvrupaMac;AvrupaPuan;Milli;KupaMac;KupaPuan\n");
                 var inv = System.Globalization.CultureInfo.InvariantCulture;
                 foreach (var p in players)
-                    sb.Append(info.Key).Append(';').Append(c.Date.ToString("yyyy-MM-dd")).Append(';').Append(p.Name).Append(';').Append(p.Team).Append(';')
+                    sb.Append(info.Key).Append(';').Append(c.Date.Iso()).Append(';').Append(p.Name).Append(';').Append(p.Team).Append(';')
                       .Append(p.Age).Append(';').Append(p.PositionRaw).Append(';').Append(p.Group).Append(';').Append(p.CA).Append(';').Append(p.PA).Append(';')
                       .Append(p.Apps).Append(';').Append(p.Minutes).Append(';').Append(p.Rating.ToString("0.00", inv)).Append(';')
                       .Append(p.DaysMissed).Append(';').Append(p.OutsideLeague ? 1 : 0).Append(';').Append(p.ClubApps).Append(';').Append(p.ContApps).Append(';')
@@ -1676,7 +1681,7 @@ namespace DynamicAbility
                 // Değer / itibar geçmişi (03.12.2026): veri dosyası her okumada üzerine yazıldığı için ayrı, biriken dosya.
                 // Tarih başına bir kez eklenir (aynı gün ikinci okuma atlanır).
                 string valuePath = Path.Combine(folder, $"{DataNames.Values}-{c.Save}-{info.Slug}.csv");
-                string day = c.Date.ToString("yyyy-MM-dd");
+                string day = c.Date.Iso();
                 if (players.Any(p => p.Rep != null || p.Value != null)
                     && !(File.Exists(valuePath) && File.ReadLines(valuePath).Any(l => l.StartsWith(day + ";", StringComparison.Ordinal))))
                 {
@@ -1761,7 +1766,7 @@ namespace DynamicAbility
                 c.Written += written.Written;
             }
             Output.SaveState(statePath, state);
-            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{date:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
+            File.WriteAllText(Path.Combine(Plugin.OutputFolder(), $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{date.Iso()}.csv"), Output.Csv(r), new UTF8Encoding(true));
             int ups = r.Proposals.Count(p => p.DeltaCa > 0), downs = r.Proposals.Count(p => p.DeltaCa < 0);
             c.Committed++; c.Ups += ups; c.Downs += downs;
             string note = $"Kaçan sezon kapanışı ({season}, önceki sezon verisiyle, {late.Count} oyuncu): {ups} ↑, {downs} ↓; "
@@ -1810,7 +1815,7 @@ namespace DynamicAbility
                 last = r;
                 ups += r.Proposals.Count(p => p.DeltaCa > 0);
                 downs += r.Proposals.Count(p => p.DeltaCa < 0);
-                File.WriteAllText(Path.Combine(folder, $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{d:yyyy-MM-dd}.csv"), Output.Csv(r), new UTF8Encoding(true));
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.Decisions}-{c.Save}-{info.Slug}-{d.Iso()}.csv"), Output.Csv(r), new UTF8Encoding(true));
             }
             Output.SaveState(statePath, state);
             known = state;
@@ -1831,7 +1836,7 @@ namespace DynamicAbility
             c.Committed++;
             c.Ups += ups;
             c.Downs += downs;
-            string note = $"Tatil fotoğraflarından {processed} güncelleme ({first:dd.MM.yyyy} – {last.Date:dd.MM.yyyy}): {ups} ↑, {downs} ↓; "
+            string note = $"Tatil fotoğraflarından {processed} güncelleme ({first.Dmy()} – {last.Date.Dmy()}): {ups} ↑, {downs} ↓; "
                           + (written != null ? $"{written.Written} oyuncu oyuna yazıldı" : c.WriteNote);
             var pd = PanelDataBuilder.Build(last, ownClub, info.Name, note, written != null, state);
             pd.League = info.Key; pd.OwnLeague = info.Own;
@@ -1886,10 +1891,10 @@ namespace DynamicAbility
                 c.Committed++;
                 c.Ups += result.Proposals.Count(p => p.DeltaCa > 0);
                 c.Downs += result.Proposals.Count(p => p.DeltaCa < 0);
-                var lines = new StringBuilder($"Milli turnuva ödülleri (havuz) — {info.Key}, {c.Date:dd.MM.yyyy}" + Environment.NewLine);
+                var lines = new StringBuilder($"Milli turnuva ödülleri (havuz) — {info.Key}, {c.Date.Dmy()}" + Environment.NewLine);
                 foreach (var pr in result.Proposals.OrderByDescending(p => p.DeltaCa))
                     lines.AppendLine($"  {pr.P.Name,-28} {pr.P.Team,-22} {pr.P.Age,2}y  CA {pr.Ca} => {pr.Ca + pr.DeltaCa}  {pr.Reason}  {pr.Written}");
-                File.WriteAllText(Path.Combine(folder, $"{DataNames.TournamentAward2}-{c.Save}-{info.Slug}-{c.Date:yyyy-MM-dd}.txt"), lines.ToString(), new UTF8Encoding(true));
+                File.WriteAllText(Path.Combine(folder, $"{DataNames.TournamentAward2}-{c.Save}-{info.Slug}-{c.Date.Iso()}.txt"), lines.ToString(), new UTF8Encoding(true));
                 c.Notes.Add($"{info.Name}: milli turnuva {result.Proposals.Count} oyuncu");
                 Plugin.L.LogInfo(lines.ToString());
             }
@@ -1973,7 +1978,7 @@ namespace DynamicAbility
         private DateTime? _pauseDate;
         private double _chunkWatchAt;
 
-        private static string PeriodKey(Cycle c) => $"{c.Save}|{Mark(c.Date):yyyy-MM-dd}";
+        private static string PeriodKey(Cycle c) => $"{c.Save}|{Mark(c.Date).Iso()}";
 
         /// <summary>Oyun hâlâ döngünün gününde ve boşta mı (gün işlemiyor, maçta değil, kariyer açık).</summary>
         private bool StillIdle(Cycle c, out string why)
@@ -1984,7 +1989,7 @@ namespace DynamicAbility
             if (GameReader.Peek(b, "GameProcessing") == "True") { why = "oyun ilerliyor (Devam)"; return false; }
             if (GameReader.Peek(b, "IsDuringMatch") == "True" || GameReader.Peek(b, "IsViewingMatch") == "True") { why = "maç"; return false; }
             var raw = GameReader.Peek(b, "CurrentGameDate");
-            if (raw != null && GameText.TryParseGameDate(raw, out var d) && d != c.Date) { why = $"oyun tarihi değişti: {d:dd.MM.yyyy}"; return false; }
+            if (raw != null && GameText.TryParseGameDate(raw, out var d) && d != c.Date) { why = $"oyun tarihi değişti: {d.Dmy()}"; return false; }
             return true;
         }
 
@@ -2087,19 +2092,19 @@ namespace DynamicAbility
             if (committed > 0)
             {
                 string text = $"FMDY: bitti — {committed} lig güncellendi, {ups} ↑, {downs} ↓"
-                              + (c.CanWrite ? $" ({written} oyuncu oyuna yazıldı)." : " (oyuna yazılmadı).") + quality + $" Sıradaki güncelleme {next:dd.MM.yyyy} (tatil yapacaksan dönüşü bu tarihe ayarla)."
+                              + (c.CanWrite ? $" ({written} oyuncu oyuna yazıldı)." : " (oyuna yazılmadı).") + quality + $" Sıradaki güncelleme {next.Dmy()} (tatil yapacaksan dönüşü bu tarihe ayarla)."
                               + (c.Chunked ? "" : " Devam edebilirsin.");
                 _panel.ShowSummaryToast($"FMDY: update done — {committed} leagues, {ups} players improved, {downs} declined"
                                         + (c.CanWrite ? "." : " (nothing written to the game).") + qualityEn + nextEn
                                         + " Going on holiday? Set your return to this date." + (c.Chunked ? "" : " You can continue."));
-                _panel.SetStatus($"Sıradaki otomatik kontrol: {next:dd.MM.yyyy}.");
+                _panel.SetStatus($"Sıradaki otomatik kontrol: {next.Dmy()}.");
                 Plugin.L.LogInfo(text + notes);
             }
             else
             {
-                _panel.SetStatus($"Otomatik güncelleme açık; sıradaki kontrol {next:dd.MM.yyyy}.{notes}");
+                _panel.SetStatus($"Otomatik güncelleme açık; sıradaki kontrol {next.Dmy()}.{notes}");
                 if (!c.Auto) _panel.Notify($"FMDY: no update due yet (or it is the off-season). Next check: {next.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}.");
-                Plugin.L.LogInfo($"Döngü bitti ({c.Date:dd.MM.yyyy}): güncellenen lig yok; sıradaki kontrol {next:dd.MM.yyyy}.{notes}");
+                Plugin.L.LogInfo($"Döngü bitti ({c.Date.Dmy()}): güncellenen lig yok; sıradaki kontrol {next.Dmy()}.{notes}");
             }
         }
     }

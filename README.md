@@ -78,7 +78,7 @@ On any other FM version FMDY pauses itself and changes nothing until a compatibl
    doorstop_config.ini
    .doorstop_version
    ```
-5. **Start FM.** The first start with mods takes **2–5 minutes** on the loading screen while BepInEx prepares itself.
+5. **Start FM.** The first start with mods takes **2–5 minutes** on the loading screen while BepInEx prepares itself. It needs an internet connection that one time.
    This is normal; don't close the game. Later starts are normal speed.
 6. Load your career and press **Ctrl+F9 › Start in this career**, pick the leagues to follow and confirm.
    Your save is backed up before anything is changed.
@@ -180,6 +180,7 @@ The app is not code-signed yet. Click *More info › Run anyway*. The app is opt
 <details><summary><b>The first start takes very long</b></summary>
 
 Up to 5 minutes once, after installing and after every FM update. Wait for the main menu.
+It needs an internet connection that time (BepInEx downloads a few Unity files once). If it never gets past the loading screen, check that your firewall or antivirus isn't blocking FM, then start it again.
 </details>
 
 <details><summary><b>"FMDY is paused: unsupported FM version"</b></summary>

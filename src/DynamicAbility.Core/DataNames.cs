@@ -144,10 +144,12 @@ namespace DynamicAbility
         {
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return 0;
             int moved = 0, failed = 0;
+            _listFailed = 0;
             bool full = !File.Exists(Path.Combine(folder, Marker));
             Walk(folder, null, full, true, ref moved, ref failed);
+            failed += _listFailed; // okunamayan klasör de başarısızlık: işaret yazılmaz, sonraki açılışta yeniden denenir
             if (failed == 0 && full)
-                try { File.WriteAllText(Path.Combine(folder, Marker), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")); } catch (Exception) { }
+                try { File.WriteAllText(Path.Combine(folder, Marker), DateTime.Now.IsoTime()); } catch (Exception) { }
             if (moved > 0 || failed > 0) info?.Invoke($"Dosya adları İngilizceye taşındı: {moved} öğe" + (failed > 0 ? $", {failed} öğe taşınamadı (kilitli)" : "") + ".");
             return failed;
         }
@@ -193,7 +195,8 @@ namespace DynamicAbility
                     else { failed++; continue; }
                     path = target; name = neu;
                 }
-                if (recurse) Walk(path, name, true, files && !(parent == null && name == SaveBackups), ref moved, ref failed);
+                // Taşınan ya da birleştirilen klasördeki eski adlı dosyalar da taşınsın (işaret varken de).
+                if (recurse || neu != null) Walk(path, name, true, files && !(parent == null && name == SaveBackups), ref moved, ref failed);
             }
         }
 
@@ -236,9 +239,11 @@ namespace DynamicAbility
             return false;
         }
 
+        private static int _listFailed;
+
         private static IEnumerable<string> SafeList(Func<string[]> list)
         {
-            try { return list(); } catch (Exception) { return Array.Empty<string>(); }
+            try { return list(); } catch (Exception) { _listFailed++; return Array.Empty<string>(); }
         }
     }
 }
