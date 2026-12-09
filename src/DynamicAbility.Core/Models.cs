@@ -106,6 +106,7 @@ namespace DynamicAbility
         public int Minutes { get; set; }
         public double RatingSum { get; set; }
         public int DaysMissed { get; set; }
+        public string LastSeen { get; set; }   // son görüldüğü okuma (yyyy-MM-dd); iki sezon görülmeyen oyuncu sezon devrinde silinir
         public string Club { get; set; }       // son okumadaki kulüp (aynı lig içi transfer/kiralık: pencere yeniden temel alınır)
         public List<Window> Windows { get; set; } = new();
         public double Acc { get; set; }        // birikmiş baskı; ±1'e ulaşınca 1 CA
@@ -281,6 +282,8 @@ namespace DynamicAbility
         public int BadSeasonNet = -3;         // sezon net CA bu ve altıysa "kötü sezon"
         public double DefaultSlope = 0.010;   // CA başına beklenen puan artışı (yedek değer)
         public int ModelMinApps = 5, ModelMinMinutes = 270, ModelMinPlayers = 30, GroupMinPlayers = 12;
+        public int ForgetAfterDays = 730; // bu kadar gün hiçbir okumada görülmeyen (bekleyen değişikliği olmayan) oyuncu durumdan silinir
+        public int ModelMinSample = 20, GkGroupMinPlayers = 8; // beklenti için en az örnek; kaleci modeli için en az kaleci
         public double ExpectFloorQuantile = 0.05; // beklenti tabanı: model örneğinin (düzenli oyuncular) CA'sının bu dilimi ...
         public double ExpectFloorMargin = 10;     // ... eksi bu kadar CA
         public bool DryRun = true;            // true: CA oyuna yazılmaz, fark durum dosyasında birikir
@@ -457,6 +460,7 @@ namespace DynamicAbility
         public double Slope;
         public bool SlopeFitted;
         public int Players;
+        public int MinSample = 20; // beklenti için en az örnek (Settings.ModelMinSample)
         public double CaSd; // ligin CA standart sapması (konum freni için)
         public readonly Dictionary<PosGroup, (double rating, double ca, int n)> Groups = new();
         public (double rating, double ca, int n) All;
@@ -466,6 +470,10 @@ namespace DynamicAbility
 
         public double? Expected(PosGroup group, int ca)
         {
+            // 10.12.2026 denetim (küçük ligler): çok küçük örneklemde ya da kalecilere yeterli kaleci yokken (saha oyuncularının
+            // ortalamasıyla kıyaslanıp her sezon geriliyorlardı) beklenti yok: o dönem değerlendirilmez.
+            if (All.n < MinSample) return null;
+            if (group == PosGroup.GK && !Groups.ContainsKey(PosGroup.GK)) return null;
             var g = Groups.TryGetValue(group, out var found) ? found : All;
             if (g.n == 0) return null;
             return g.rating + Slope * (Math.Max(ca, FloorCa) - g.ca);

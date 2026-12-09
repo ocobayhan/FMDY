@@ -240,7 +240,7 @@ Console.WriteLine("Telafi (uzun ara / tatil):");
         for (int i = 0; i < 40; i++)
             list.Add(new PlayerSnapshot { Key = $"L{i}", Name = $"L{i}", Team = "T" + (i % 8), Age = 26, Group = groups[i % groups.Length],
                                           CA = 115 + (i % 11), PA = 160, Apps = apps, Minutes = apps * 88, Rating = 6.85 + ((i % 5) - 2) * 0.04 });
-        list[0].Age = 20; list[0].CA = 112; list[0].Rating = starRating;
+        list[0].Age = 20; list[0].CA = 112; list[0].Rating = starRating; list[0].Group = PosGroup.Unknown; // 5 kaleciyle kaleci modeli kurulmaz
         return list;
     }
     SaveState st0 = null;
@@ -627,7 +627,8 @@ Console.WriteLine("Turnuvalar:");
                 CA = 120 + (i % 9), PA = 170, Apps = apps, ClubApps = apps + (inCup ? cont : 0), Minutes = (apps + (inCup ? cont : 0)) * 88,
                 Rating = 6.85 + ((i % 5) - 2) * 0.03, ContApps = inCup ? cont : 0, ContRating = inCup ? 6.80 + ((i % 3) - 1) * 0.05 : 0, Cup = inCup ? cupTier : null });
         }
-        list[0].CA = 124; list[0].Rating = 6.86; if (star0InCup) list[0].ContRating = star0Cont;
+        list[0].CA = 124; list[0].Rating = 6.86; list[0].Group = PosGroup.Unknown; // mevkiden bağımsız (lig ortalamasıyla)
+        if (star0InCup) list[0].ContRating = star0Cont;
         return list;
     }
     int RunCup(bool inCup, string cupTier = null, double star = 7.6, Settings cupSettings = null)
@@ -989,6 +990,27 @@ Console.WriteLine("Nitelik dağıtımı:");
     Scenario("stoper (D)", PosGroup.DEF, "D (M)", 2000,
         new[] { ("Bitiricilik", 20), ("TopSurme", 25), ("Markaj", 75), ("TopKapma", 75) },
         new[] { ("Bitiricilik", 8), ("TopSurme", 8) });
+}
+
+Console.WriteLine("Uzun kariyer / küçük lig (10.12.2026):");
+{
+    var m = new LeagueModel { All = (6.8, 120.0, 10), MinSample = 20 };
+    bool tooFew = m.Expected(PosGroup.MID, 120) == null;
+    m.All = (6.8, 120.0, 60);
+    bool gkNoGroup = m.Expected(PosGroup.GK, 120) == null, midAll = m.Expected(PosGroup.MID, 120) != null;
+    m.Groups[PosGroup.GK] = (6.7, 118.0, 9);
+    bool gkGroup = m.Expected(PosGroup.GK, 118) is double gx && Math.Abs(gx - 6.7) < 1e-9;
+    Check(tooFew && gkNoGroup && midAll && gkGroup, $"küçük örneklem beklentisiz {tooFew}; kaleci modeli yoksa kaleci beklentisiz {gkNoGroup}, saha oyuncusu ortalamayla {midAll}; kaleci modeli varsa kaleciyle {gkGroup}");
+
+    SaveState ps = null; var d0 = new DateTime(2026, 9, 1);
+    List<PlayerSnapshot> Few(int apps) { var l = new List<PlayerSnapshot>(); for (int i = 0; i < 40; i++) l.Add(new PlayerSnapshot { Key = $"P{i}", Name = $"P{i}", Team = "T" + (i % 8), Age = 26, Group = groups[i % groups.Length], CA = 120, PA = 150, Apps = apps, Minutes = apps * 88, Rating = 6.8 }); return l; }
+    Engine.Run(Few(0), ref ps, d0, "2026/27", new Settings());
+    ps.Players["Gone|1"] = new PlayerState { LastSeen = "2024-05-01" };
+    ps.Players["GoneButOwed|1"] = new PlayerState { LastSeen = "2024-05-01", VirtualCa = 2 };
+    ps.Players["Recent|1"] = new PlayerState { LastSeen = "2026-05-01" };
+    Engine.Run(Few(4), ref ps, new DateTime(2027, 8, 1), "2027/28", new Settings());
+    Check(!ps.Players.ContainsKey("Gone|1") && ps.Players.ContainsKey("GoneButOwed|1") && ps.Players.ContainsKey("Recent|1") && ps.Players.ContainsKey("P0"),
+          "sezon devrinde 2 yıldır görülmeyen oyuncu silinir; bekleyen değişikliği olan, yakında görülen ve ligdeki kalır");
 }
 
 Console.WriteLine(failures == 0 ? "TÜM KONTROLLER GEÇTİ" : $"{failures} KONTROL BAŞARISIZ");

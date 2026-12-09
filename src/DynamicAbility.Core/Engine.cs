@@ -57,7 +57,7 @@ namespace DynamicAbility
             if (work.Season != null && work.Season != season)
             {
                 result.SeasonRolledOver = true;
-                RollSeason(work, s, rolloverPa);
+                RollSeason(work, s, rolloverPa, date);
             }
             work.Season = season;
 
@@ -99,6 +99,7 @@ namespace DynamicAbility
                 // değişikliği ve geçmişi ona geçmesin, sıfırdan başlar.
                 else if (st.Uid != 0 && p.Uid != 0 && st.Uid != p.Uid)
                     work.Players[p.Key] = st = new PlayerState();
+                st.LastSeen = date.ToString(DateFormat, CultureInfo.InvariantCulture);
                 st.Name = p.Name;
                 if (p.Uid != 0) st.Uid = p.Uid;
                 // Oyunun kendi gelişimi: son okumadan bu yana CA değişimi, bizim yazdığımız hariç.
@@ -1121,7 +1122,7 @@ namespace DynamicAbility
 
         private static LeagueModel BuildModel(IReadOnlyList<PlayerSnapshot> players, SaveState state, Settings s)
         {
-            var model = new LeagueModel { Slope = s.DefaultSlope };
+            var model = new LeagueModel { Slope = s.DefaultSlope, MinSample = s.ModelMinSample };
             var sample = new List<(PosGroup g, double rating, double ca)>();
             double shortSum = 0;
             foreach (var p in players)
@@ -1154,7 +1155,7 @@ namespace DynamicAbility
             }
             foreach (var g in sample.GroupBy(x => x.g))
             {
-                if (g.Key == PosGroup.Unknown || g.Count() < s.GroupMinPlayers) continue;
+                if (g.Key == PosGroup.Unknown || g.Count() < (g.Key == PosGroup.GK ? s.GkGroupMinPlayers : s.GroupMinPlayers)) continue;
                 model.Groups[g.Key] = (g.Average(x => x.rating), g.Average(x => x.ca), g.Count());
             }
 
@@ -1178,8 +1179,21 @@ namespace DynamicAbility
         }
 
         /// <summary>Sezon devri: kötü sezon sayacı, PA düşüşleri, sezon toplamlarının sıfırlanması.</summary>
-        private static void RollSeason(SaveState state, Settings s, Dictionary<string, int> paDrops)
+        private static void RollSeason(SaveState state, Settings s, Dictionary<string, int> paDrops, DateTime date)
         {
+            // 10.12.2026 denetim (uzun kariyer): ligden ayrılan oyuncular hiç silinmiyordu (Premier League durumu 4 sezonda 723 -> 1526
+            // oyuncu, 2,5 -> 6,9 MB; her kontrolde okunuyor). ForgetAfterDays boyunca görülmeyen ve bekleyen değişikliği olmayan silinir.
+            var forget = new List<string>();
+            foreach (var (key, st) in state.Players)
+            {
+                string seen = st.LastSeen ?? st.History.FirstOrDefault()?.Date;
+                if (seen == null || !DateTime.TryParseExact(seen, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var seenDate))
+                { st.LastSeen ??= date.ToString(DateFormat, CultureInfo.InvariantCulture); continue; }
+                if ((date - seenDate).TotalDays < s.ForgetAfterDays) continue;
+                if (st.VirtualCa != 0 || st.VirtualPa != 0 || st.PaCut != 0) continue;
+                forget.Add(key);
+            }
+            foreach (var key in forget) state.Players.Remove(key);
             foreach (var (key, st) in state.Players)
             {
                 st.BadSeasons = st.SeasonNet <= s.BadSeasonNet ? st.BadSeasons + 1 : 0;

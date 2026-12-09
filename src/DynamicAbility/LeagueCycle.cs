@@ -38,7 +38,7 @@ namespace DynamicAbility
             public bool Chunked;
             public DateTime Date;
             public string Save, RawSave, Club, WriteNote;
-            public List<(string Path, string Key, uint Uid)> SeasonCarry; // lig değiştirenlerin sezon toplamı adayları (CarrySeasonTotals)
+            public List<(string Path, string Key, uint Uid, string Seen)> SeasonCarry; // lig değiştirenlerin sezon toplamı adayları (CarrySeasonTotals)
             public bool CareerById; // dosya öneki menajer kimliğinden (aynı kariyer olduğu kesin -> geri alma güvenle onarılır)
             public readonly Queue<LeagueInfo> Leagues = new Queue<LeagueInfo>();
             public readonly List<LeagueInfo> Chosen = new List<LeagueInfo>();
@@ -1061,6 +1061,92 @@ namespace DynamicAbility
             catch (Exception) { }
         }
 
+        private const string ForkFile = "fork.date"; // geri alma arşivinde ayrılma tarihi (sıkıştırılmaz: .json/.csv/.txt değil)
+
+        /// <summary>
+        /// Yeni kayda geri dönüş (10.12.2026 denetim): eski bir kayıt yüklenince ilerideki veri arşive gidiyordu; sonra yeni kayda
+        /// dönülünce hiçbir şey geri gelmiyor, FMDY eski kopyadan devam ediyordu. Oyun tarihi FMDY verisinin bir güncelleme
+        /// aralığından fazla ilerisindeyse (sürekli oynayışta veri en fazla ~2 ay geride kalır) ve bir geri alma arşivinin verisi oyun
+        /// tarihine yakın ve ondan ileri değilse iki zaman çizgisi yer değiştirir: şimdiki veri yeni bir arşive, arşivdeki veri geri.
+        /// </summary>
+        private void RestoreForward(Cycle c)
+        {
+            string folder = Plugin.OutputFolder();
+            DateTime? current = null;
+            foreach (var f in OwnFiles(folder, DataNames.State, c.Save))
+            {
+                var st = Output.LoadState(f);
+                var seen = ParseDate(st?.LastRead) ?? ParseDate(st?.LastUpdate);
+                if (seen != null && (current == null || seen > current)) current = seen;
+            }
+            const int Gap = 75;
+            if (current != null && (c.Date - current.Value).TotalDays <= Gap) return;
+            string bkRoot = Path.Combine(folder, DataNames.Backup);
+            if (!Directory.Exists(bkRoot)) return;
+            var re = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(c.Save) + @"-rollback-\d{8}-\d{6}$");
+            string pick = null; DateTime pickNewest = DateTime.MinValue, pickFork = DateTime.MinValue;
+            foreach (var a in Directory.GetDirectories(bkRoot, $"{c.Save}-rollback-*").Where(d => re.IsMatch(Path.GetFileName(d))))
+            {
+                string hist = Path.Combine(a, DataNames.History);
+                var dates = Directory.Exists(hist)
+                    ? Directory.GetDirectories(hist).Select(d => ParseDate(Path.GetFileName(d))).Where(d => d != null).Select(d => d.Value).ToList()
+                    : new List<DateTime>();
+                if (dates.Count == 0) continue;
+                DateTime newest = dates.Max();
+                if (newest > c.Date || (c.Date - newest).TotalDays > Gap || (current != null && newest <= current.Value)) continue;
+                DateTime fork = File.Exists(Path.Combine(a, ForkFile)) && ParseDate(File.ReadAllText(Path.Combine(a, ForkFile)).Trim()) is DateTime fd
+                    ? fd : dates.Min().AddDays(-1);
+                if (newest > pickNewest) { pick = a; pickNewest = newest; pickFork = fork; }
+            }
+            if (pick == null) return;
+
+            // 1) Şimdiki zaman çizgisi yeni arşive (ayrılmadan sonraki verisi).
+            string root = Path.Combine(folder, DataNames.History, c.Save);
+            string bk = Path.Combine(bkRoot, $"{c.Save}-rollback-{DateTime.Now.Stamp()}");
+            Directory.CreateDirectory(bk);
+            File.WriteAllText(Path.Combine(bk, ForkFile), pickFork.Iso());
+            lock (SnapshotStore.Gate)
+            {
+                foreach (var f in CareerFiles(folder, c.Save)) File.Move(f, Path.Combine(bk, Path.GetFileName(f)));
+                if (Directory.Exists(root))
+                    foreach (var d in Directory.GetDirectories(root).Where(d => ParseDate(Path.GetFileName(d)) is DateTime t && t > pickFork))
+                    {
+                        Directory.CreateDirectory(Path.Combine(bk, DataNames.History));
+                        Directory.Move(d, Path.Combine(bk, DataNames.History, Path.GetFileName(d)));
+                    }
+                foreach (var kind in new[] { DataNames.Decisions, DataNames.Written, DataNames.Summary })
+                    foreach (var f in Directory.GetFiles(folder, $"{kind}-{c.Save}-*"))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(Path.GetFileName(f), @"(\d{4}-\d{2}-\d{2})(-preview)?\.(csv|txt)$");
+                        if (m.Success && ParseDate(m.Groups[1].Value) is DateTime fd && fd > pickFork) File.Move(f, Path.Combine(bk, Path.GetFileName(f)));
+                    }
+
+                // 2) Arşivdeki zaman çizgisi geri (sıkıştırılmış dosyalar açılır).
+                foreach (var f in Directory.GetFiles(pick))
+                {
+                    string name = SnapshotStore.LogicalName(f);
+                    if (name == ForkFile || name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+                    SnapshotStore.Restore(f, Path.Combine(folder, name));
+                }
+                string hist = Path.Combine(pick, DataNames.History);
+                if (Directory.Exists(hist))
+                {
+                    Directory.CreateDirectory(root);
+                    foreach (var d in Directory.GetDirectories(hist))
+                    {
+                        string target = Path.Combine(root, Path.GetFileName(d));
+                        if (!Directory.Exists(target)) Directory.Move(d, target);
+                    }
+                }
+            }
+            try { Directory.Delete(pick, true); } catch (Exception) { }
+            PruneRevertArchives(folder, c.Save);
+            Plugin.L.LogInfo($"FMDY: daha yeni bir kayda dönülmüş (eklenti verisi {current.Dmy()}, oyun {c.Date.Dmy()}); "
+                             + $"o zaman çizgisinin verisi ({pickNewest.Dmy()}) geri yüklendi. Bırakılan veri: {bk}");
+            _panel.ClearLeagues();
+            _panel.ShowSummaryToast($"FMDY: you went back to a later save. FMDY switched back to its data from that save (last update {pickNewest.Dmy()}) and carries on from there.", important: true);
+        }
+
         /// <summary>
         /// Kayıt geri alınmışsa (herhangi bir ligin LastRead/LastUpdate'i oyun tarihinden sonra): mevcut dosyalar yedek/'e taşınır,
         /// tarihi oyun tarihinden sonra olmayan en son kopya geri yüklenir; kopya yoksa kariyer sıfırdan başlar.
@@ -1075,9 +1161,10 @@ namespace DynamicAbility
                 var seen = ParseDate(st?.LastRead) ?? ParseDate(st?.LastUpdate);
                 if (seen != null && seen.Value > c.Date && (ahead == null || seen > ahead)) ahead = seen;
             }
-            if (ahead == null) return;
+            if (ahead == null) { RestoreForward(c); return; }
             string bk = Path.Combine(folder, DataNames.Backup, $"{c.Save}-rollback-{DateTime.Now.Stamp()}");
             Directory.CreateDirectory(bk);
+            File.WriteAllText(Path.Combine(bk, ForkFile), c.Date.Iso()); // ayrılma tarihi: yeni kayda dönülünce (RestoreForward) sınır
             foreach (var f in CareerFiles(folder, c.Save)) File.Move(f, Path.Combine(bk, Path.GetFileName(f)));
             string root = Path.Combine(folder, DataNames.History, c.Save);
             // Eski zaman çizgisinin ilerideki verisi de arşive (kullanıcı, 03.12.2026: "save geriye alıyorum, baştan ilerleteceğim tüm
@@ -1203,46 +1290,67 @@ namespace DynamicAbility
         }
 
         /// <summary>
-        /// Sezon içinde lig değiştiren oyuncu (yayın raporu, YÜKSEK risk; 2aytest'te Yunus Akgün: Süper Lig +2, sonra Premier League +5):
-        /// sezon toplamı lig dosyasında tutulduğu için sezon sınırı yeni ligde sıfırdan başlıyordu. Oyuncunun aynı sezondaki başka
-        /// lig kayıtlarında kalan sezon toplamı (SeasonNet, SeasonPaRaised) şu an oynadığı lige taşınır, eskisinde sıfırlanır:
-        /// toplam her zaman tek dosyada durur, sınır kariyer genelinde işler. Eşleşme: anahtar (ad|doğum tarihi) ya da oyun kimliği.
-        /// Yalnızca aynı sezon adı (devredilmiş/devredilecek sezon karışmaz).
+        /// Lig değiştiren oyuncu (yayın raporu, YÜKSEK risk; 2aytest'te Yunus Akgün: Süper Lig +2, sonra Premier League +5): oyuncunun
+        /// bilgisi lig dosyasında tutulduğu için yeni ligde sıfırdan başlıyordu. Oyuncunun izlenen başka bir ligdeki kaydı şu an oynadığı
+        /// lige taşınır; toplam her zaman tek dosyada durur, sınırlar kariyer genelinde işler. Eşleşme: anahtar (ad|doğum tarihi) ya da
+        /// oyun kimliği (kimlikler çelişirse eşleşme yok).
+        /// - Sezon toplamı (SeasonNet, SeasonPaRaised): yalnızca iki dosya aynı sezondaysa (henüz devredilmemiş sezon dahil:
+        ///   10.12.2026 denetim, yaz transferinde ikisi de geçen sezondaydı ve hiçbir şey taşınmıyordu; devir taşınan toplamla yapılır).
+        /// - Kalıcı bilgi (10.12.2026 denetim): oyuncu bu lige yeni geldiyse (bu dosyada yok ya da kaydı eskinin kaydından eski)
+        ///   oyuncu sayfası geçmişi, üst üste kötü sezon, genç PA kesintisi, milli turnuva kayıtları ve bekleyen değişiklik de taşınır;
+        ///   eski kayıt silinir. Eski ligde kiralık olarak duran oyuncu (LoanedOut) taşınmaz (hâlâ o kulübün oyuncusu).
         /// </summary>
         private void CarrySeasonTotals(Cycle c, LeagueInfo info, List<PlayerSnapshot> players, SaveState state, string statePath, string season)
         {
+            string mySeason = state.Season ?? season; // bu dosyanın (henüz devredilmemiş olabilir) sezonu
             // Diğer liglerdeki adaylar (döngü başına bir kez taranır; dosya taşıma anında yeniden okunup doğrulanır).
-            c.SeasonCarry ??= BuildCarryIndex(c.Save, season);
+            c.SeasonCarry ??= BuildCarryIndex(c.Save);
             if (c.SeasonCarry.Count == 0) return;
             var byKey = players.ToDictionary(p => p.Key, p => p);
             var byUid = players.Where(p => p.Uid != 0).GroupBy(p => p.Uid).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
-            var moves = new List<(string Path, string OldKey, PlayerSnapshot P)>();
+            var moves = new List<(string Path, string OldKey, PlayerSnapshot P, string Seen)>();
             foreach (var e in c.SeasonCarry)
             {
                 if (string.Equals(e.Path, statePath, StringComparison.OrdinalIgnoreCase)) continue;
                 PlayerSnapshot p = byKey.TryGetValue(e.Key, out var pk) ? pk : (e.Uid != 0 && byUid.TryGetValue(e.Uid, out var pu) ? pu : null);
                 if (p == null || p.OutsideLeague) continue;
-                moves.Add((e.Path, e.Key, p));
+                if (e.Uid != 0 && p.Uid != 0 && e.Uid != p.Uid) continue; // aynı ad|doğum tarihi, başka oyuncu
+                moves.Add((e.Path, e.Key, p, e.Seen));
             }
+            // Aynı oyuncu birden çok başka ligde kayıtlıysa yalnızca en son görüldüğü yerden kalıcı bilgi alınır.
+            var newest = moves.GroupBy(m => m.P.Key).ToDictionary(g => g.Key, g => g.OrderByDescending(m => m.Seen ?? "", StringComparer.Ordinal).First().Path);
             int moved = 0;
             foreach (var group in moves.GroupBy(m => m.Path))
             {
                 var other = Output.LoadState(group.Key);
-                if (other == null || other.Season != season) continue;
+                if (other == null) continue;
+                bool sameSeason = other.Season == mySeason;
                 bool changed = false;
                 foreach (var m in group)
                 {
-                    if (!other.Players.TryGetValue(m.OldKey, out var from)
-                        || (from.SeasonNet == 0 && from.SeasonPaRaised == 0 && from.TrialNet == 0 && from.PaCut == 0)) continue;
-                    if (!state.Players.TryGetValue(m.P.Key, out var to)) state.Players[m.P.Key] = to = new PlayerState { Name = m.P.Name, Uid = m.P.Uid };
-                    Plugin.L.LogInfo($"{info.Key}: {m.P.Name} lig değiştirmiş; sezon toplamı taşındı ({from.SeasonNet:+0;-0;0} CA{(from.SeasonPaRaised != 0 ? $", {from.SeasonPaRaised:+0;-0} PA" : "")}"
-                                     + $"{(from.TrialNet != 0 || from.PaCut != 0 ? $", genç net {from.TrialNet:+0;-0;0}, PA kesintisi {from.PaCut}" : "")}; {Path.GetFileName(group.Key)}).");
-                    to.SeasonNet += from.SeasonNet; to.SeasonPaRaised += from.SeasonPaRaised;
-                    from.SeasonNet = 0; from.SeasonPaRaised = 0;
+                    if (!other.Players.TryGetValue(m.OldKey, out var from) || from.LoanedOut) continue;
+                    state.Players.TryGetValue(m.P.Key, out var to);
+                    string toSeen = to == null ? null : Seen(to), fromSeen = Seen(from);
+                    bool arrival = newest[m.P.Key] == group.Key
+                                   && (to == null || string.CompareOrdinal(toSeen ?? "", fromSeen ?? "") < 0);
+                    bool totals = sameSeason && (from.SeasonNet != 0 || from.SeasonPaRaised != 0);
+                    if (!arrival && !totals && !(from.TrialNet != 0 || from.PaCut != 0)) continue;
+                    if (to == null) state.Players[m.P.Key] = to = new PlayerState { Name = m.P.Name, Uid = m.P.Uid };
+                    if (totals)
+                    {
+                        to.SeasonNet += from.SeasonNet; to.SeasonPaRaised += from.SeasonPaRaised;
+                        from.SeasonNet = 0; from.SeasonPaRaised = 0;
+                    }
                     // 2027/28 incelemesi (Pedrola: Oviedo'da +5, Lecce'de −4 -> sezon +1 ama PA −4): genç PA kesintisinin dayandığı net
                     // de oyuncuyla taşınır; oyunda tek PA var, kesilmiş miktar da onunla gider.
                     to.TrialNet += from.TrialNet; to.PaCut += from.PaCut;
                     from.TrialNet = 0; from.PaCut = 0;
+                    if (arrival)
+                    {
+                        CarryPersistent(from, to);
+                        other.Players.Remove(m.OldKey);
+                    }
+                    Plugin.L.LogInfo($"{info.Key}: {m.P.Name} lig değiştirmiş; kaydı taşındı ({(arrival ? "geçmiş ve sezon bilgisi" : "sezon toplamı")}; {Path.GetFileName(group.Key)}).");
                     changed = true; moved++;
                 }
                 if (changed) Output.SaveState(group.Key, other); // önce eski dosya: çökmede toplam iki kez sayılmaz, en kötü bir kez kaybolur
@@ -1250,18 +1358,77 @@ namespace DynamicAbility
             if (moved > 0) c.SeasonCarry = null; // dosyalar değişti: sıradaki lig yeniden tarar
         }
 
-        private static List<(string Path, string Key, uint Uid)> BuildCarryIndex(string save, string season)
+        /// <summary>Oyuncunun son görüldüğü tarih (eski kayıtlarda oyuncu sayfasındaki son güncelleme).</summary>
+        private static string Seen(PlayerState st) => st.LastSeen ?? st.History.FirstOrDefault()?.Date;
+
+        /// <summary>Lig değiştiren oyuncunun ligden bağımsız bilgisi yeni lig kaydına eklenir (maç/puan temeli yeni ligde sıfırdan).</summary>
+        private static void CarryPersistent(PlayerState from, PlayerState to)
         {
-            var list = new List<(string, string, uint)>();
+            to.History = to.History.Concat(from.History).GroupBy(h => h.Date).Select(g => g.First())
+                                   .OrderByDescending(h => h.Date, StringComparer.Ordinal).Take(24).ToList();
+            to.BadSeasons = Math.Max(to.BadSeasons, from.BadSeasons);
+            if (to.TrialGroup == 0) to.TrialGroup = from.TrialGroup;
+            to.VirtualCa += from.VirtualCa; to.VirtualPa += from.VirtualPa;
+            foreach (var r in from.NatResults)
+                if (!to.NatResults.Any(x => x.Tournament == r.Tournament && x.Year == r.Year)) to.NatResults.Add(r);
+            foreach (var kv in from.NatSeen) to.NatSeen.TryAdd(kv.Key, kv.Value);
+            foreach (var kv in from.NatGiven) to.NatGiven.TryAdd(kv.Key, kv.Value);
+            if (to.Uid == 0) to.Uid = from.Uid;
+            string seen = Seen(from);
+            if (seen != null && string.CompareOrdinal(to.LastSeen ?? "", seen) < 0) to.LastSeen = seen;
+        }
+
+        private static List<(string Path, string Key, uint Uid, string Seen)> BuildCarryIndex(string save)
+        {
+            var list = new List<(string, string, uint, string)>();
             foreach (var f in OwnFiles(Plugin.OutputFolder(), DataNames.State, save))
             {
                 SaveState st;
                 try { st = Output.LoadState(f); } catch (IOException) { continue; }
-                if (st == null || st.Season != season) continue;
+                if (st == null) continue;
                 foreach (var kv in st.Players)
-                    if (kv.Value.SeasonNet != 0 || kv.Value.SeasonPaRaised != 0 || kv.Value.TrialNet != 0 || kv.Value.PaCut != 0) list.Add((f, kv.Key, kv.Value.Uid));
+                {
+                    var p = kv.Value;
+                    if (p.LoanedOut) continue;
+                    if (p.SeasonNet != 0 || p.SeasonPaRaised != 0 || p.TrialNet != 0 || p.PaCut != 0 || p.History.Count > 0
+                        || p.BadSeasons > 0 || p.VirtualCa != 0 || p.VirtualPa != 0 || p.NatGiven.Count > 0)
+                        list.Add((f, kv.Key, p.Uid, Seen(p)));
+                }
             }
             return list;
+        }
+
+        /// <summary>
+        /// Lig adı değişti (sponsor adı ya da oyunun dili; 10.12.2026 denetim: dosya adı ligin ekrandaki adından, geçmişi kayboluyordu):
+        /// bu lig için ilk kez durum açılırken, adı artık katalogda olmayan bir lig dosyasının oyuncularının çoğu (oyun kimliğiyle,
+        /// dilden bağımsız) bu ligde oynuyorsa o dosya bu ligin adına taşınır ve geçmiş sürer.
+        /// </summary>
+        private static void AdoptRenamedLeague(Cycle c, LeagueInfo info, GameRecord raw, GameRecord league, string statePath, string panelPath)
+        {
+            var uids = Snapshots.FromGame(league, out _).Where(p => p.Uid != 0 && !p.OutsideLeague).Select(p => p.Uid).ToHashSet();
+            if (uids.Count < 20) return;
+            string folder = Plugin.OutputFolder();
+            var live = ReadCatalog(raw).Select(l => $"{DataNames.State}-{c.Save}-{l.Slug}.json").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (live.Count == 0) return; // katalog okunamadı: hangi dosyanın sahipsiz olduğu bilinmez
+            string best = null; double bestShare = 0;
+            foreach (var f in OwnFiles(folder, DataNames.State, c.Save))
+            {
+                if (live.Contains(Path.GetFileName(f))) continue; // hâlâ katalogda olan ligin dosyası
+                var st = Output.LoadState(f);
+                if (st == null || st.Players.Count == 0) continue;
+                var theirs = st.Players.Values.Where(p => p.Uid != 0 && !p.LoanedOut).Select(p => p.Uid).ToHashSet();
+                int common = theirs.Count(u => uids.Contains(u));
+                double share = common / (double)uids.Count;
+                if (common >= 20 && share >= 0.5 && share > bestShare) { best = f; bestShare = share; }
+            }
+            if (best == null) return;
+            var current = File.Exists(statePath) ? Output.LoadState(statePath) : null;
+            if (current != null && current.Players.Count > 0) return; // bu ligin kendi verisi var
+            string oldSlug = Path.GetFileNameWithoutExtension(best).Substring($"{DataNames.State}-{c.Save}-".Length);
+            File.Move(best, statePath, true);
+            string oldPanel = Path.Combine(folder, $"{DataNames.Panel}-{c.Save}-{oldSlug}.json");
+            if (File.Exists(oldPanel) && !File.Exists(panelPath)) File.Move(oldPanel, panelPath);
+            Plugin.L.LogInfo($"{info.Key}: ligin adı değişmiş; \"{oldSlug}\" verisi bu lige taşındı (oyuncuların %{bestShare * 100:0}'ı aynı).");
         }
 
         private static string StatePath(Cycle c, LeagueInfo info) =>
@@ -1294,6 +1461,11 @@ namespace DynamicAbility
                 if (!File.Exists(panelPath) && File.Exists(oldPanel)) File.Copy(oldPanel, panelPath);
             }
 
+            if (!File.Exists(statePath) || new FileInfo(statePath).Length < 4096) // yeni ya da (oyuncusuz) küçük dosya
+            {
+                try { AdoptRenamedLeague(c, info, raw, league, statePath, panelPath); }
+                catch (Exception e) { Plugin.L.LogWarning($"{info.Key}: eski adlı lig verisi aranamadı: {e.Message}"); }
+            }
             var known = Output.LoadState(statePath);
             // Mayıs 2032 incelemesi: başarısız deneme okumalarından kalan, doğum tarihi okunamamış ("Ad|?") ve geçmişi olmayan
             // ~3900 kayıt (asıl kayıtlar ayrı, hesaba karışmamış). Geçmişi olmayanlar atılır; dosya bir sonraki kayıtta temizlenir.
@@ -1617,7 +1789,7 @@ namespace DynamicAbility
                 foreach (var st in state.Players.Values) { st.VirtualCa = 0; st.VirtualPa = 0; }
                 state.WritesSince = date.Iso();
             }
-            if (state.Season == season)
+            // 10.12.2026: her güncellemede (sezon başında da: dosyalar henüz devredilmemişken yaz transferleri)
             {
                 try { CarrySeasonTotals(c, info, players, state, statePath, season); }
                 catch (Exception e) { Plugin.L.LogWarning($"{info.Key}: lig değiştirenlerin sezon toplamı taşınamadı: {e.Message}"); }

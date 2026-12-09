@@ -131,6 +131,8 @@ namespace DynamicAbility
             File.Delete(tmp);
         }
 
+        private readonly HashSet<string> _missingNotified = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>Katalogdan seçilebilir ligleri ve kariyerin seçimini kurar (başlatılmamış kariyerde de: başlatırken seçilir).</summary>
         private void RefreshLeagueOptions(GameRecord raw, string save)
         {
@@ -139,7 +141,16 @@ namespace DynamicAbility
                 var catalog = ReadCatalog(raw);
                 if (catalog.Count == 0) return;
                 var candidates = Candidates(catalog, ContinentSet(catalog, raw));
-                var sel = LoadSelection(save, catalog, candidates, out _);
+                var sel = LoadSelection(save, catalog, candidates, out bool selFromFile);
+                // 10.12.2026 denetim: lig adı değişince (sponsor ya da oyunun dili) seçim sessizce düşüyordu. Kullanıcıya bir kez söylenir;
+                // yeniden seçilince eski veri AdoptRenamedLeague ile geri gelir.
+                var missing = selFromFile ? sel.Where(k => !catalog.Any(l => l.Key == k)).ToList() : new List<string>();
+                if (missing.Count > 0 && _missingNotified.Add(save))
+                {
+                    Plugin.L.LogWarning($"Seçili ligler oyunda bulunamadı (adı değişmiş ya da oyun dili değişmiş olabilir): {string.Join(", ", missing)}");
+                    _panel.ShowSummaryToast($"FMDY: {missing.Count} league(s) you follow weren't found in this game ({string.Join(", ", missing.Take(3))}{(missing.Count > 3 ? ", …" : "")}). "
+                                            + "They may have been renamed, or the game language changed. Choose them again in Ctrl+F9 > Leagues; FMDY keeps their history.", important: true);
+                }
                 var own = OwnLeague(raw, catalog);
                 var list = new List<LeagueInfo>(candidates);
                 _candidateCount = candidates.Count;
