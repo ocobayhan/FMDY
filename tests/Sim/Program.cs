@@ -1040,6 +1040,33 @@ Console.WriteLine("Üçüncü tarama (10.12.2026):");
           "milli turnuva adları: yıllı ad tanınır, elemeler tanınmaz");
 }
 
+Console.WriteLine("Takım gücü (10.12.2026):");
+{
+    // 16 takım; puan = takım içi CA farkının 0,006'sı + takım gücünün 0,02'si (FM: güçlü takımın oyuncusu aynı yetenekle daha yüksek
+    // puan alır). Herkes "kendi beklentisinde": güçlü ve zayıf takımın ortalama farkı ~0 olmalı; tek eğimde güçlü artıda, zayıf ekside.
+    List<PlayerSnapshot> Lg()
+    {
+        var l = new List<PlayerSnapshot>(); var rnd = new Random(7);
+        for (int t = 0; t < 16; t++)
+            for (int i = 0; i < 14; i++)
+            {
+                int baseCa = 100 + t * 4, ca = baseCa + rnd.Next(-15, 16);
+                l.Add(new PlayerSnapshot { Key = $"T{t}P{i}", Name = $"T{t}P{i}", Team = $"T{t}", Age = 27, Group = groups[i % groups.Length], CA = ca, PA = 190,
+                    Apps = 10, ClubApps = 10, Minutes = 900, Rating = 6.8 + 0.006 * (ca - baseCa) + 0.02 * (baseCa - 130) });
+            }
+        return l;
+    }
+    double Gap(bool team)
+    {
+        var ts = new Settings { TeamModel = team, Balance = false, GroupBalance = false, GkBalance = false, BandBalance = false };
+        SaveState st = null; var r = Engine.Run(Lg(), ref st, new DateTime(2027, 11, 1), "2027/28", ts, previewOnly: true);
+        double Mean(Func<PlayerSnapshot, bool> f) => r.Proposals.Where(p => f(p.P) && p.Diff != null).Average(p => p.Diff.Value);
+        return Mean(p => p.Team == "T15" || p.Team == "T14") - Mean(p => p.Team == "T0" || p.Team == "T1");
+    }
+    double withTeam = Gap(true), pooled = Gap(false);
+    Check(Math.Abs(withTeam) < 0.05 && pooled > 0.15, $"takım gücü: güçlü − zayıf takım ortalama fark, takım terimiyle {withTeam:+0.000;-0.000}, tek eğimle {pooled:+0.000;-0.000}");
+}
+
 Console.WriteLine(failures == 0 ? "TÜM KONTROLLER GEÇTİ" : $"{failures} KONTROL BAŞARISIZ");
 return failures;
 

@@ -284,6 +284,8 @@ namespace DynamicAbility
         public int ModelMinApps = 5, ModelMinMinutes = 270, ModelMinPlayers = 30, GroupMinPlayers = 12;
         public int ForgetAfterDays = 730; // bu kadar gün hiçbir okumada görülmeyen (bekleyen değişikliği olmayan) oyuncu durumdan silinir
         public int ModelMinSample = 20, GkGroupMinPlayers = 8; // beklenti için en az örnek; kaleci modeli için en az kaleci
+        public bool TeamModel = true;  // beklentide takım gücü (takım içi + takımlar arası eğim; 10.12.2026). false = eski tek eğim
+        public int TeamMinPlayers = 5, TeamModelMinTeams = 8; // takım gücü için takımın en az düzenli oyuncusu (azsa o takımda tek eğim)
         public double ExpectFloorQuantile = 0.05; // beklenti tabanı: model örneğinin (düzenli oyuncular) CA'sının bu dilimi ...
         public double ExpectFloorMargin = 10;     // ... eksi bu kadar CA
         public bool DryRun = true;            // true: CA oyuna yazılmaz, fark durum dosyasında birikir
@@ -468,7 +470,15 @@ namespace DynamicAbility
         public double MeanShortfall; // model örneğinin ortalama eksik dakika oranı (dakika düzeltmesi buna göre ortalanır)
         public double FloorCa; // beklentinin hesaplandığı en düşük CA (ligde düzenli oynayanların en zayıf %5'i); 0 = taban yok
 
-        public double? Expected(PosGroup group, int ca)
+        // Takım gücü terimi (BuildModel): takım içi eğim, takımlar arası eğim, takımların düzenli oyuncularının ort. CA'sı.
+        public bool TeamFitted;
+        public double SlopeIn, SlopeTeam;
+        public readonly Dictionary<string, double> TeamMean = new(StringComparer.Ordinal);
+
+        /// <summary>Oyuncunun kendi CA değişiminin beklentiye etkisi (aynı takımda): takım modeli varsa takım içi eğim.</summary>
+        public double OwnSlope(string team) => TeamFitted && team != null && TeamMean.ContainsKey(team) ? SlopeIn : Slope;
+
+        public double? Expected(PosGroup group, int ca, string team = null)
         {
             // 10.12.2026 denetim (küçük ligler): çok küçük örneklemde ya da kalecilere yeterli kaleci yokken (saha oyuncularının
             // ortalamasıyla kıyaslanıp her sezon geriliyorlardı) beklenti yok: o dönem değerlendirilmez.
@@ -476,6 +486,8 @@ namespace DynamicAbility
             if (group == PosGroup.GK && !Groups.ContainsKey(PosGroup.GK)) return null;
             var g = Groups.TryGetValue(group, out var found) ? found : All;
             if (g.n == 0) return null;
+            if (TeamFitted && team != null && TeamMean.TryGetValue(team, out var tm))
+                return g.rating + SlopeIn * (Math.Max(ca, FloorCa) - tm) + SlopeTeam * (tm - g.ca);
             return g.rating + Slope * (Math.Max(ca, FloorCa) - g.ca);
         }
 

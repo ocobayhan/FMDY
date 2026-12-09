@@ -427,7 +427,7 @@ namespace DynamicAbility
             pr.FullMatches = leagueCredit + cupCredit;
             if (weightSum > 0) pr.Form = ratingSum / weightSum;
             // Kullanıcı: "180 üstü herkesin beklentisini eşitle, 180'den sonra beklentiyi artırma" -> beklenti CA en fazla ExpectCapCa ile.
-            pr.Expected = model.Expected(p.Group, Math.Min(pr.Ca.Value, s.ExpectCapCa));
+            pr.Expected = model.Expected(p.Group, Math.Min(pr.Ca.Value, s.ExpectCapCa), p.Team);
             // Rotasyon: maç başı az oynayanın (oyundan alınan / sonradan giren) puanı tam maçtan düşük çıkar; beklenti dakikaya göre iner.
             int clubAppsForMinutes = p.ClubApps > 0 ? p.ClubApps : p.Apps + p.ContApps;
             // Lig modelinin ortalama eksik dakikasına göre ortalanır (yalnızca aşağı çekmek yeniden oynatmada ligleri +256 -> +695 şişirdi):
@@ -640,7 +640,7 @@ namespace DynamicAbility
             if (!s.SeasonBar || seasonNet == 0 || pr.Ca == null || model == null) return 0;
             int ca = pr.Ca.Value;
             double Eff(int c) => Math.Max(Math.Min(c, s.ExpectCapCa), model.FloorCa);
-            return s.GainExpectK * seasonNet + model.Slope * (Eff(ca) - Eff(ca - seasonNet));
+            return s.GainExpectK * seasonNet + model.OwnSlope(pr.P?.Team) * (Eff(ca) - Eff(ca - seasonNet));
         }
 
         /// <summary>
@@ -1129,6 +1129,7 @@ namespace DynamicAbility
         {
             var model = new LeagueModel { Slope = s.DefaultSlope, MinSample = s.ModelMinSample };
             var sample = new List<(PosGroup g, double rating, double ca)>();
+            var teamOf = new List<string>(); // sample ile aynı sırada: oyuncunun takımı (takım gücü terimi)
             double shortSum = 0;
             foreach (var p in players)
             {
@@ -1137,6 +1138,7 @@ namespace DynamicAbility
                 if (p.Minutes / (double)allApps < s.ModelMinutesPerApp) continue; // çoğunlukla yedek: puanı lig ortalamasını bozmasın
                 int virt = state.Players.TryGetValue(p.Key, out var st) ? st.VirtualCa : 0;
                 sample.Add((p.Group, p.Rating, p.CA.Value + virt));
+                teamOf.Add(p.Team);
                 shortSum += MinuteShortfall(p.Minutes, allApps, s);
             }
             model.Players = sample.Count;
@@ -1183,6 +1185,34 @@ namespace DynamicAbility
                     model.Slope = Math.Clamp(sxy / sxx, 0.004, 0.020);
                     model.SlopeFitted = true;
                 }
+            }
+            // Takım gücü (10.12.2026, kullanıcı: "Club strength first"). 12 sezonluk benzetim: tek eğim "daha iyi oyuncu" ile "daha iyi
+            // takımı" karıştırıyordu (FM'de güçlü takımın oyuncusu aynı yetenekle daha yüksek puan alır): aynı gizli yetenekte güçlü
+            // takımların düzenli oyuncuları sezonda +0,5 CA, zayıflarınki −0,5, lige yeni çıkanlar −0,5. Beklenti iki parçaya ayrılır:
+            // takım içi (CA − takımın düzenli oyuncularının ort. CA'sı) ve takımlar arası (takım ort. − grup ort.), iki eğim birlikte
+            // çözülür. Benzetimde zayıf takım −0,41..−0,85 -> −0,02..+0,18, güçlü +0,49..+0,72 -> +0,08..+0,35; gerçek yetenekle ilişki aynı.
+            // En az TeamMinPlayers düzenli oyuncusu olmayan takımda (ve kıta kupası beklentisinde) eski tek eğim.
+            if (s.TeamModel && sample.Count >= s.ModelMinPlayers)
+            {
+                foreach (var t in Enumerable.Range(0, sample.Count).Where(i => !string.IsNullOrEmpty(teamOf[i])).GroupBy(i => teamOf[i]))
+                    if (t.Count() >= s.TeamMinPlayers) model.TeamMean[t.Key] = t.Average(i => sample[i].ca);
+                double a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+                for (int i = 0; i < sample.Count; i++)
+                {
+                    if (teamOf[i] == null || !model.TeamMean.TryGetValue(teamOf[i], out var tm)) continue;
+                    var x = sample[i];
+                    var g = model.Groups.TryGetValue(x.g, out var found) ? found : model.All;
+                    double u = x.ca - tm, v = tm - g.ca, y = x.rating - g.rating;
+                    a11 += u * u; a12 += u * v; a22 += v * v; b1 += u * y; b2 += v * y;
+                }
+                double det = a11 * a22 - a12 * a12;
+                if (model.TeamMean.Count >= s.TeamModelMinTeams && det > 0) // çok küçük ligde takım ortalamaları gürültülü
+                {
+                    model.SlopeIn = Math.Clamp((b1 * a22 - b2 * a12) / det, 0.004, 0.020);
+                    model.SlopeTeam = Math.Clamp((a11 * b2 - a12 * b1) / det, 0.0, 0.040);
+                    model.TeamFitted = true;
+                }
+                else model.TeamMean.Clear();
             }
             return model;
         }

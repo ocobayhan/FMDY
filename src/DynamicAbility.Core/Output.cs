@@ -216,6 +216,8 @@ namespace DynamicAbility
             var m = r.Model;
             sb.AppendLine($"Lig modeli: {m.Players} oyuncu, eğim {m.Slope.ToString("0.0000", CultureInfo.InvariantCulture)} puan/CA " +
                           (m.SlopeFitted ? "(ligden hesaplandı)" : "(varsayılan; örneklem küçük)"));
+            if (m.TeamFitted)
+                sb.AppendLine($"Takım gücü: takım içi eğim {m.SlopeIn.ToString("0.0000", CultureInfo.InvariantCulture)}, takımlar arası {m.SlopeTeam.ToString("0.0000", CultureInfo.InvariantCulture)} puan/CA ({m.TeamMean.Count} takım)");
             foreach (var g in m.Groups.OrderBy(g => g.Key))
                 sb.AppendLine($"  {g.Key,-4} n={g.Value.n,-4} ort. puan {g.Value.rating:0.00}   ort. CA {g.Value.ca:0.0}");
             if (m.All.n > 0) sb.AppendLine($"  TÜMÜ n={m.All.n,-4} ort. puan {m.All.rating:0.00}   ort. CA {m.All.ca:0.0}");
