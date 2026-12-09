@@ -205,10 +205,24 @@ The league must be playable (loaded with full detail) in your save. Leagues that
 ## Uninstall
 
 - **One career:** Ctrl+F9 › turn FMDY off.
-- **Completely:** delete `BepInEx\plugins\DynamicAbility\`. If FMDY was your only BepInEx mod, also delete `BepInEx\`, `dotnet\`,
-  `winhttp.dll`, `doorstop_config.ini` and `.doorstop_version` (or use Steam › Properties › Installed Files › Verify integrity).
-- Saves keep working without the mod; changes already made stay as normal player values.
-- FMDY's history and backups are in `BepInEx\DynamicAbility\` (delete it to free the space).
+- **Completely (FM closed):** delete `BepInEx\plugins\DynamicAbility\`, `BepInEx\config\local.dynamicability.fm27.cfg` and the
+  `FMDY-*.txt` files next to `fm.exe`. If FMDY was your only BepInEx mod, also delete `BepInEx\`, `dotnet\`, `winhttp.dll`,
+  `doorstop_config.ini` and `.doorstop_version`. Steam's *Verify integrity* does **not** remove mods; it only repairs FM's own files.
+- The app keeps its settings and watchlist in `%AppData%\FMDY` (delete it if you like).
+- Saves keep working without the mod. Removing FMDY does not undo player changes already made; to get the original values back,
+  load a save backup from before you started FMDY.
+- FMDY's history and save backups are in `BepInEx\DynamicAbility\`. Copy `save-backups\` somewhere else first if you want to keep
+  them (uninstalling FM through Steam may delete this folder).
+
+## Updating
+
+1. Close FM and the FMDY app.
+2. Copy `BepInEx\plugins\DynamicAbility\` from the new zip into your FM folder and choose *Replace*. Copy the other files
+   (BepInEx core, `dotnet\`, `winhttp.dll`) only if the release notes say BepInEx changed.
+3. Start FM. Your careers, history and settings carry over.
+
+**Turned off "Open FM with mods" in the app?** FM then starts without mods, so Ctrl+F9 isn't there. Open the app directly from
+`BepInEx\plugins\DynamicAbility\FMDY.exe` in your FM folder and switch it back on under Settings.
 
 ## FAQ
 

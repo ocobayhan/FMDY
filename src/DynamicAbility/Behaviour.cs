@@ -96,7 +96,7 @@ namespace DynamicAbility
                 TickPreview();
                 if (_panel.BusyShown && !PreviewActive && !_panel.BusyFinishing && ((_cycle == null && !_reader.Busy) || _panel.BusySeconds > 360))
                 {
-                    if (_cycle != null) { Plugin.L.LogWarning("Güncelleme 6 dakikayı aştı; kilit kaldırıldı, döngü bırakıldı."); _cycle = null; }
+                    if (_cycle != null) { Plugin.L.LogWarning("Güncelleme 6 dakikayı aştı; kilit kaldırıldı, döngü bırakıldı."); SnapshotIfWritten(_cycle); _cycle = null; }
                     _panel.HideBusy();
                 }
                 bool pressed = _hotkey.PressedThisFrame();

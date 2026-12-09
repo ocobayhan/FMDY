@@ -106,6 +106,7 @@ namespace DynamicAbility
         public int Minutes { get; set; }
         public double RatingSum { get; set; }
         public int DaysMissed { get; set; }
+        public string Club { get; set; }       // son okumadaki kulüp (aynı lig içi transfer/kiralık: pencere yeniden temel alınır)
         public List<Window> Windows { get; set; } = new();
         public double Acc { get; set; }        // birikmiş baskı; ±1'e ulaşınca 1 CA
         public int SeasonNet { get; set; }     // bu sezonki toplam CA değişimi

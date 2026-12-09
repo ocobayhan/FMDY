@@ -33,7 +33,7 @@ namespace DynamicAbility
             m.Toggles.Add(("FMDY", "Turn the whole mod on or off.", Plugin.Enabled.Value, () =>
             {
                 Plugin.Enabled.Value = !Plugin.Enabled.Value;
-                _nextAutoCheck = null; _readSoon = Plugin.Enabled.Value;
+                _nextAutoCheck = null; _readSoon = Plugin.Enabled.Value; if (!_readSoon) _askedRead = false;
                 Plugin.L.LogInfo("Ctrl+F9: FMDY " + (Plugin.Enabled.Value ? "açıldı." : "kapatıldı."));
             }));
             m.Toggles.Add(("In-game display", "FMDY tab in the Portal and season form on player profiles. Turn off if you use a custom skin.",
@@ -129,7 +129,7 @@ namespace DynamicAbility
             _leaguesOpen = false;
             if (!_leaguesChanged) return;
             _leaguesChanged = false;
-            if (CareerActive == true) { _nextAutoCheck = null; _readSoon = true; _askedRead = true; }
+            if (CareerActive == true) { _nextAutoCheck = null; _readSoon = true; }
             _panel.ShowMessage("League choice saved. It applies from the next update.");
         }
 

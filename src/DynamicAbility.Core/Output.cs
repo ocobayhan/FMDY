@@ -81,8 +81,20 @@ namespace DynamicAbility
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(state, Json), new UTF8Encoding(false));
-            File.Move(temp, path, true);
+            string json = JsonSerializer.Serialize(state, Json);
+            // 10.12.2026 denetim: durum çoğu yerde oyuna yazdıktan sonra kaydedilir; antivirüs/bulut eşitleme kilidiyle kaydedilemezse
+            // sonraki döngü aynı değişikliği yeniden yazardı -> kısa aralıklarla yeniden denenir.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.WriteAllText(temp, json, new UTF8Encoding(false));
+                    File.Move(temp, path, true);
+                    return;
+                }
+                catch (IOException) when (attempt < 5) { System.Threading.Thread.Sleep(150); }
+                catch (UnauthorizedAccessException) when (attempt < 5) { System.Threading.Thread.Sleep(150); }
+            }
         }
 
         /// <summary>Excel'in Türkçe ayarlarla doğrudan açtığı CSV (; ayırıcı, UTF-8 BOM, ondalık virgül).</summary>

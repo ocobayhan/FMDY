@@ -76,7 +76,7 @@ namespace DynamicAbility
                 string src = Path.Combine(SavesFolder(), rawSave + ".fm");
                 // Kayıt "games" altındaki bir klasördeyse orada aranır (10.12.2026 denetim).
                 if (!File.Exists(src) && Directory.Exists(SavesFolder()))
-                    try { src = Directory.EnumerateFiles(SavesFolder(), rawSave + ".fm", SearchOption.AllDirectories).FirstOrDefault() ?? src; } catch (Exception) { }
+                    try { src = new DirectoryInfo(SavesFolder()).EnumerateFiles(rawSave + ".fm", SearchOption.AllDirectories).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? src; } catch (Exception) { } // aynı ad birden çok yerde: en son kaydedilen
                 if (!File.Exists(src)) return $"kayıt dosyası bulunamadı ({src}); yedek alınamadığı için oyuna yazılmadı";
                 string dir = Path.Combine(Plugin.OutputFolder(), DataNames.SaveBackups, save);
                 Directory.CreateDirectory(dir);
@@ -85,6 +85,10 @@ namespace DynamicAbility
                 DateTime? latest = existing.Select(f => ParseDate(Path.GetFileName(f).Length >= 10 ? Path.GetFileName(f).Substring(0, 10) : null))
                                            .FirstOrDefault(d => d != null);
                 if (latest != null && latest.Value <= date && (date - latest.Value).TotalDays < BackupEveryDays) return null;
+                // 10.12.2026 denetim: kayıt o zamandan beri yeniden kaydedilmediyse aynı dosya yeniden kopyalanıp daha eski (farklı)
+                // yedekler siliniyordu. File.Copy değişiklik zamanını korur: boyut ve zaman aynıysa yeni yedek gerekmez.
+                var srcInfo = new FileInfo(src);
+                if (existing.Select(f => new FileInfo(f)).Any(f => f.Length == srcInfo.Length && f.LastWriteTimeUtc == srcInfo.LastWriteTimeUtc)) return null;
                 string dest = Path.Combine(dir, $"{date.Iso()} {rawSave}.fm");
                 File.Copy(src, dest, true);
                 // Yeni alınan yedek asla silinmez. 03.12.2026: kayıt geri alınınca (2aytest 15.06.2027 -> 13.07.2026) eski ilerleyişin

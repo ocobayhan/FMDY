@@ -116,6 +116,7 @@ namespace DynamicAbility
             catch (Exception e)
             {
                 Plugin.L.LogWarning($"Güncelleme döngüsü hatası: {e}");
+                SnapshotIfWritten(_cycle);
                 _cycle = null;
             }
         }
@@ -632,12 +633,19 @@ namespace DynamicAbility
                 {
                     if (c.Chunked) { PauseCycle(c, $"oyun tarihi değişti: {date.Dmy()}"); return; }
                     Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date.Dmy()} -> {date.Dmy()}); oyun boşta kalınca yeniden.");
-                    _cycle = null;
+                    SnapshotIfWritten(c); _cycle = null;
                     _nextAutoCheck = null;
                     return;
                 }
                 // Yazmadan hemen önce (parçalı): oyun gün işliyorsa ya da maçtaysa bu okuma kullanılmaz.
                 if (c.Chunked && !StillIdle(c, out string busyWhy)) { PauseCycle(c, busyWhy); return; }
+                // 10.12.2026 denetim: tek seferde güncellemede de (kilit kapalıyken "Devam"a basılmış olabilir) oyun gün işlerken yazılmaz.
+                if (!c.Chunked && !StillIdle(c, out string busyWhy2))
+                {
+                    Plugin.L.LogWarning($"Güncelleme döngüsü durdu: {busyWhy2}; oyun boşta kalınca yeniden.");
+                    SnapshotIfWritten(c); _cycle = null; _nextAutoCheck = null;
+                    return;
+                }
                 c.BatchTimedOut = _reader.LastTimedOut;
                 var retry = new List<LeagueInfo>();
                 for (int i = 0; i < batch.Count; i++)
@@ -697,7 +705,7 @@ namespace DynamicAbility
                 {
                     // Oyun ilerledi: bu tarihte yazmak güvenli değil. Döngü durur; ertesi boş günde baştan.
                     Plugin.L.LogWarning($"Güncelleme döngüsü durdu: oyun tarihi değişti ({c.Date.Dmy()} -> {date.Dmy()}); oyun boşta kalınca yeniden.");
-                    _cycle = null;
+                    SnapshotIfWritten(c); _cycle = null;
                     _nextAutoCheck = null;
                     return;
                 }
@@ -2030,13 +2038,26 @@ namespace DynamicAbility
             _pauseStreak = c.Complete.Count > 0 ? 0 : _pauseStreak + 1;
             _nextAutoCheck = null;            // sıradaki yeni günde kesin devam
             _readSoon = _pauseStreak < 4;     // aynı günde de (oyun yeniden durunca); hiç ilerlemeyen 4 denemeden sonra ertesi güne kalır
+            _askedRead = _readSoon;           // yarım kalan döngü otomatik güncelleme kapalıyken de sürsün
             int left = Math.Max(0, c.FullReads - c.Complete.Count - c.Incomplete.Count);
             Plugin.L.LogInfo($"Parçalı güncelleme ara verdi ({why}): bu durakta {c.Complete.Count} lig tamamlandı, ~{left} lig kaldı; oyun yeniden durunca sürecek.");
             _panel.SetStatus($"Form güncellemesi arka planda sürüyor: ~{left} lig kaldı (oyun durduğunda devam eder).");
         }
 
+        /// <summary>
+        /// Yarıda bırakılan döngü (iptal, tarih değişti, hata, zaman aşımı): bazı ligler yazılıp kaydedildiyse durum kopyası alınır
+        /// (10.12.2026 denetim: kopya yoksa kayıt geri alınınca o dönem ikinci kez yazılıyordu).
+        /// </summary>
+        private static void SnapshotIfWritten(Cycle c)
+        {
+            if (c == null || (c.Complete.Count == 0 && c.Written == 0)) return;
+            try { SnapshotStates(c); }
+            catch (Exception e) { Plugin.L.LogWarning("Durum kopyası alınamadı: " + e.Message); }
+        }
+
         private void CancelCycle()
         {
+            SnapshotIfWritten(_cycle);
             if (_cycle != null) Plugin.L.LogInfo($"Güncelleme döngüsü kullanıcı tarafından iptal edildi ({_cycle.Leagues.Count} lig yapılmadı).");
             _cycle = null;
             _panel.HideBusy();

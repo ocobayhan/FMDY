@@ -156,9 +156,8 @@ namespace DynamicAbility.App
             if (st != null && !string.IsNullOrEmpty(st.Kariyer) && st.Kariyer != _liveCareer)
             {
                 // 10.12.2026 denetim: oyunda başka kariyer yüklenince Ligler / Season review sayfaları eskisini gösteriyordu.
-                bool switched = _liveCareer != null;
-                _liveCareer = st.Kariyer;
-                if (switched && DebugCareer == null)
+                                _liveCareer = st.Kariyer;
+                if (DebugCareer == null)
                 {
                     if (_leaguesReady) _leagues.Init(_liveCareer);
                     if (_reportReady) _report.Init(_liveCareer);
@@ -208,7 +207,7 @@ namespace DynamicAbility.App
                 _pendingCommand = 0;
             }
 
-            bool ready = fresh && st.Acik && st.KariyerYuklu && st.KariyerEtkin == true && !st.Mesgul; // başlatılmamış kariyerde düğmeler bir şey yapmaz
+            bool ready = fresh && st.Acik && st.KariyerYuklu && st.KariyerEtkin != false && !st.Mesgul; // başlatılmamış kariyerde düğmeler bir şey yapmaz (tanınıyorken açık)
             EnableActions(ready, !fm);
             ActionsHint.Text = ready
                 ? $"Updates happen on their own {ScheduleWords(_updateDay)}; you normally don't need these buttons."

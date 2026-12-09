@@ -830,7 +830,7 @@ Console.WriteLine("Turnuvalar:");
     GameRecord Row(int apps, double rating) { var r = new GameRecord(); r.Values["Appearances"] = apps.ToString(); r.Values["AverageRating"] = rating.ToString(System.Globalization.CultureInfo.InvariantCulture); return r; }
     GameRecord Comp(string name, int apps, double rating) { var r = Row(apps, rating); r.Values["Competition.Name"] = name; return r; }
     var pl = new GameRecord();
-    pl.Values["Name"] = "Test"; pl.Values["DateOfBirth"] = "1.1.2000"; pl.Values["ClubAppearancesThisSeason"] = "38"; pl.Values["ClubAverageRatingThisSeason"] = "7.16";
+    pl.Values["Name"] = "Test"; pl.Values["Age"] = "27"; pl.Values["DateOfBirth"] = "1.1.2000"; pl.Values["ClubAppearancesThisSeason"] = "38"; pl.Values["ClubAverageRatingThisSeason"] = "7.16";
     var season27 = new GameRecord(); season27.Values["SeasonYearLong"] = "2027/28";
     season27.Lists["Rows"] = new List<GameRecord> { Row(4, 6.8), Row(28, 7.24), Row(2, 6.65), Row(8, 7.04), Row(12, 6.75), Row(38, 7.16) };
     var season26 = new GameRecord(); season26.Values["SeasonYearLong"] = "2026/27";

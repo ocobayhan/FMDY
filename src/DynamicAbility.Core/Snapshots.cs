@@ -286,6 +286,9 @@ namespace DynamicAbility
                 Rep = Int(p, "PlayerCurrentReputation"), WorldRep = Int(p, "PlayerWorldReputation"),
                 ValueText = Text(p.Get("TransferValueRange.TransferValueRangeString")),
             };
+            // 10.12.2026 denetim: yaş okunamazsa 0 sayılıyordu (genç kuralları ve PA kesintisi yanlışlıkla işliyordu) -> bu dönem
+            // değerlendirilmez, eski temel korunur.
+            if (Int(p, "Age") == null) result[key].LeagueStatsMissing = true;
             var valueMax = Number(p, "TransferValueRange.TransferValueRangeMaxValue");
             if (valueMax != null && valueMax > 0) result[key].Value = (long)Math.Round(valueMax.Value);
             var snap = result[key];

@@ -44,7 +44,8 @@ Ctrl+F9 > "Open FMDY app" opens the optional companion app (overview, season rev
 
 ALREADY USING BEPINEX FOR OTHER MODS?
 ------------------------------------
-FMDY ships BepInEx 6.0.0-be.793 (IL2CPP). If you already have this version, copy only:
+FMDY ships BepInEx 6.0.0-be.793 (IL2CPP). Your version is on the first line of BepInEx\LogOutput.log.
+If you already have this version, copy only (this keeps your BepInEx.cfg and doorstop_config.ini):
     BepInEx\plugins\DynamicAbility\
 If you have a different BepInEx version, back up your FM folder first; replacing it may affect your other mods.
 
@@ -97,14 +98,32 @@ Something went wrong in a career
   - Logs for a bug report: BepInEx\LogOutput.log
 
 
+UPDATING TO A NEWER FMDY
+------------------------
+1. Close FM and the FMDY app.
+2. Copy BepInEx\plugins\DynamicAbility\ from the new zip into your FM folder and choose "Replace".
+   Copy the other files (BepInEx core, dotnet, winhttp.dll) only if the release notes say BepInEx changed.
+3. Start FM. Your careers, history and settings carry over.
+
+
+THE APP'S "OPEN FM WITH MODS" SWITCH
+------------------------------------
+If you turn it off, FM starts without any mods, so Ctrl+F9 is not there. To turn it back on, open
+the app directly: BepInEx\plugins\DynamicAbility\FMDY.exe in your FM folder > Settings.
+
+
 UNINSTALL
 ---------
 - To stop FMDY in one career: Ctrl+F9 > turn FMDY off.
-- To remove FMDY completely: delete BepInEx\plugins\DynamicAbility\.
+- To remove FMDY completely (FM closed): delete BepInEx\plugins\DynamicAbility\ and
+  BepInEx\config\local.dynamicability.fm27.cfg, and the FMDY-*.txt files next to fm.exe.
   If FMDY was your only BepInEx mod, also delete BepInEx\, dotnet\, winhttp.dll, doorstop_config.ini, .doorstop_version.
-  You can also use Steam > Properties > Installed Files > Verify integrity (this restores FM's own files).
-- Saves keep working without the mod. Changes already made stay, as normal player values.
-- FMDY's history and backups are in BepInEx\DynamicAbility\ (delete it to free the space).
+  Steam's "Verify integrity" does NOT remove mods: it only repairs FM's own files.
+- The app keeps its settings and watchlist in %AppData%\FMDY (delete it if you like).
+- Saves keep working without the mod. Removing FMDY does not undo player changes already made;
+  to get the original values back, load a save backup from before you started FMDY.
+- FMDY's history and save backups are in BepInEx\DynamicAbility\. Copy save-backups\ somewhere else first
+  if you want to keep them (uninstalling FM through Steam may delete this folder).
 
 
 CREDITS AND LICENCES

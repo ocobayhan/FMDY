@@ -147,8 +147,8 @@ namespace DynamicAbility
             _listFailed = 0;
             bool full = !File.Exists(Path.Combine(folder, Marker));
             Walk(folder, null, full, true, ref moved, ref failed);
-            failed += _listFailed; // okunamayan klasör de başarısızlık: işaret yazılmaz, sonraki açılışta yeniden denenir
-            if (failed == 0 && full)
+            // Okunamayan klasör: işaret yazılmaz (sonraki açılışta yeniden bakılır) ama FMDY durdurulmaz.
+            if (failed == 0 && _listFailed == 0 && full)
                 try { File.WriteAllText(Path.Combine(folder, Marker), DateTime.Now.IsoTime()); } catch (Exception) { }
             if (moved > 0 || failed > 0) info?.Invoke($"Dosya adları İngilizceye taşındı: {moved} öğe" + (failed > 0 ? $", {failed} öğe taşınamadı (kilitli)" : "") + ".");
             return failed;

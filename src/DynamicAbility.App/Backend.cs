@@ -496,7 +496,7 @@ namespace DynamicAbility.App
                 {
                     Line = i + 1, Level = level, Text = text,
                     Important = level != "Bilgi" || (!reload && Keywords.Any(k => raw.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0))
-                                || (!reload && Regex.IsMatch(raw, @"^Dynamic Ability [\d.]+ yüklendi")),
+                                || (!reload && Regex.IsMatch(raw, @"^Dynamic Ability [\d.]+(?:-\w+)? yüklendi")),
                     Success = level == "Bilgi" && SuccessWords.Any(k => raw.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0),
                 });
             }

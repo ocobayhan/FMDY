@@ -54,10 +54,13 @@ namespace DynamicAbility
                     _lastCommandResult = "Kontrol istendi (oyun boştayken yapılır).";
                     break;
                 case "ayarlar":
+                    bool wasStarted = CurrentCareer != null && InList(Plugin.ActiveCareers.Value, CurrentCareer);
                     Plugin.Cfg?.Reload();
                     ReloadSelectionFlags(); // uygulamada lig seçimi değişmiş olabilir
                     // Kariyer başlatıldı/durduruldu ya da ayar değişti: oyun boştayken hemen yeniden kontrol (başlatılan kariyerde ilk okuma).
-                    _nextAutoCheck = null; _readSoon = true; _askedRead = true;
+                    _nextAutoCheck = null; _readSoon = true;
+                    // Otomatik güncelleme kapalıyken yalnızca kariyer yeni başlatıldıysa kontrol (ayar kaydı yazma tetiklemesin; 10.12.2026).
+                    if (CurrentCareer != null && !wasStarted && InList(Plugin.ActiveCareers.Value, CurrentCareer)) _askedRead = true;
                     _lastCommandResult = $"Ayarlar yeniden yüklendi (eklenti {(Plugin.Enabled.Value ? "açık" : "kapalı")}).";
                     Plugin.L.LogInfo("Yönetim uygulaması: " + _lastCommandResult);
                     break;

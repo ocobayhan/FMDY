@@ -185,7 +185,9 @@ namespace DynamicAbility
                 long address = BitConverter.ToInt64(pointers, i);
                 if (!GameMemory.Valid(address)) continue;
                 scanned++;
-                foreach (int shift in new[] { 0, DualShift })
+                // 10.12.2026 denetim: oyuncu+personel nesnelerinde (oyuncu-antrenör) yalnızca kimliğin kaydığı doğrulandı; CA/PA/nitelik
+                // alanlarının yeri doğrulanmadı -> bu nesneler hiç bulunmaz (okunmaz, yazılmaz). Çok az oyuncu etkilenir.
+                foreach (int shift in new[] { 0 })
                 {
                     var idBytes = GameMemory.TryBytes(address + IdOffset + shift, 4);
                     if (idBytes == null) continue;

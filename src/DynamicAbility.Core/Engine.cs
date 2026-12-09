@@ -95,6 +95,10 @@ namespace DynamicAbility
             {
                 if (!work.Players.TryGetValue(p.Key, out var st))
                     work.Players[p.Key] = st = new PlayerState();
+                // 10.12.2026 denetim: anahtar ad|doğum tarihi; aynı anahtarda başka kimlik = başka oyuncu -> eskinin bekleyen
+                // değişikliği ve geçmişi ona geçmesin, sıfırdan başlar.
+                else if (st.Uid != 0 && p.Uid != 0 && st.Uid != p.Uid)
+                    work.Players[p.Key] = st = new PlayerState();
                 st.Name = p.Name;
                 if (p.Uid != 0) st.Uid = p.Uid;
                 // Oyunun kendi gelişimi: son okumadan bu yana CA değişimi, bizim yazdığımız hariç.
@@ -116,9 +120,13 @@ namespace DynamicAbility
                 // Lig dışında kiralık (iki sezon incelemesi: Stöger'in Avusturya'daki 11 maçı sezon toplamına ve formuna girdi): dönem
                 // açılmaz, form pencereleri temizlenir; dönüşte (kulüp satırı değişir) ilk okuma yalnızca yeni temeldir.
                 bool backFromLoan = st.LoanedOut && !p.OutsideLeague;
+                // 10.12.2026 denetim: aynı lig içinde kulüp değişti (transfer/kiralık): oyunun satırı yalnızca yeni kulübü gösterir; fark
+                // eski kulübün toplamını çıkarıp sahte bir form üretiyordu -> bu okuma yalnızca yeni temel.
+                bool clubChanged = st.Club != null && p.Team != null && st.Club != p.Team;
+                if (p.Team != null) st.Club = p.Team;
                 if (p.OutsideLeague) { st.LoanedOut = true; st.Windows.Clear(); st.StreakCount = 0; st.StreakNear = 0; }
                 else st.LoanedOut = false;
-                var window = rebase || p.OutsideLeague || backFromLoan ? null : MakeWindow(p, st, s, windowDays, date);
+                var window = rebase || p.OutsideLeague || backFromLoan || clubChanged ? null : MakeWindow(p, st, s, windowDays, date);
                 if (window != null)
                 {
                     if (window.Apps > 0) { st.SeasonLeagueApps += window.Apps; st.SeasonLeagueRatingSum += window.Rating * window.Apps; }
